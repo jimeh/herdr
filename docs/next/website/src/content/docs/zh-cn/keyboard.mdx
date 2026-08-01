@@ -66,6 +66,36 @@ Herdr 是鼠标原生的。你可以点击窗格、标签页、工作区和智�
 
 按 `prefix+[` 让聚焦的窗格进入复制模式。用 `h/j/k/l`、tmux 风格的 `w/b/e` 和 `{`/`}` 移动。按 `/` 或 `?` 向前或向后进行文本搜索,再用 `n` 或 `N` 按相同或相反方向重复搜索。查询包含大写字母时区分大小写,否则不区分。用 `v` 或空格开始选择,用 `y` 或回车复制,用 `q` 或 Esc 不复制直接退出。Esc 会先清除当前选择或搜索,然后才退出。复制模式不会暂停窗格进程:停留在底部时继续跟随输出,进入历史记录后保持当前位置。鼠标拖选可以直接复制,完全不用进入复制模式。
 
+内置键位图包括 `h/j/k/l` 和方向键、到历史记录边缘的 `g/G`、用于行移动的 `0/$/^` 和 Home/End、`PageUp`/`PageDown`、用于翻页的 `ctrl+b/f/u/d`、用于搜索的 `/`/`?` 和 `n/N`、用于单词和段落移动的 `w/b/e` 和 `{`/`}`、用于选择的 `v`/空格和 `shift+v`,以及用于复制的 `y`/回车。`prefix+?` 会显示完整的有效键位图,包括自定义别名和已禁用的操作。
+
+下面是一个类似 Emacs 的移动键位图。它复用 Herdr 现有操作,并不实现完全一致的 Emacs point、mark、kill ring 或增量搜索语义。请更改前缀键,让 `ctrl+b` 能到达复制模式;在分配 `ctrl+v` 前,还要禁用或重新映射远程图片粘贴。
+
+```toml
+[keys]
+prefix = "f12"
+remote_image_paste = ""
+
+[keys.copy_mode_map]
+move_left = "ctrl+b"
+move_right = "ctrl+f"
+move_up = "ctrl+p"
+move_down = "ctrl+n"
+line_start = "ctrl+a"
+line_end = "ctrl+e"
+word_previous_start = "alt+b"
+word_next_end = "alt+f"
+page_up = "alt+v"
+page_down = "ctrl+v"
+begin_selection = "ctrl+space"
+copy_and_exit = "alt+w"
+cancel = "ctrl+g"
+search_forward = "ctrl+s"
+search_backward = "ctrl+r"
+
+[keys.copy_mode_map.search]
+cancel = "ctrl+g"
+```
+
 ## 一切都可以改
 
 每个绑定都可以配置,包括前缀键本身:

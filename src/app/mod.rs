@@ -2980,6 +2980,48 @@ mod tests {
     }
 
     #[test]
+    fn reload_config_updates_copy_mode_map_during_active_copy_mode() {
+        let _guard = config_env_lock().lock().unwrap();
+        let path = temp_config_path("reload-config-copy-mode-map");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(
+            &path,
+            "[keys.copy_mode_map]\nsearch_forward = \"ctrl+s\"\n",
+        )
+        .unwrap();
+        std::env::set_var(crate::config::CONFIG_PATH_ENV_VAR, &path);
+
+        let mut app = test_app();
+        app.state.mode = Mode::Copy;
+        app.state.copy_mode = Some(state::CopyModeState {
+            pane_id: crate::layout::PaneId::alloc(),
+            cursor_row: 0,
+            cursor_col: 0,
+            entry_offset_from_bottom: 0,
+            selection: None,
+            search: state::CopyModeSearchState::default(),
+        });
+
+        let report = app.reload_config();
+        app.state.handle_copy_mode_key(
+            &app.terminal_runtimes,
+            crate::input::TerminalKey::new(KeyCode::Char('s'), KeyModifiers::CONTROL),
+        );
+
+        assert_eq!(report.status, crate::config::ConfigReloadStatus::Applied);
+        assert_eq!(app.state.mode, Mode::Copy);
+        assert!(app
+            .state
+            .copy_mode
+            .as_ref()
+            .and_then(|copy_mode| copy_mode.search.prompt.as_ref())
+            .is_some());
+
+        std::env::remove_var(crate::config::CONFIG_PATH_ENV_VAR);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
     fn reload_config_updates_sidebar_width_only_when_config_owned() {
         let _guard = config_env_lock().lock().unwrap();
         let path = temp_config_path("reload-config-sidebar-width");

@@ -308,6 +308,356 @@ pub struct LoadedConfig {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct CopyModeSearchMapConfig {
+    /// Submit the current search query. Default: "enter".
+    pub accept: BindingConfig,
+    /// Close the search prompt. Default: "esc".
+    pub cancel: BindingConfig,
+    /// Delete the previous search-query character. Default: "backspace".
+    pub delete_backward: BindingConfig,
+    /// Clear the search query. Default: "ctrl+u".
+    pub clear_query: BindingConfig,
+    #[serde(skip_serializing)]
+    pub(crate) user_fields: BTreeSet<&'static str>,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub(crate) struct CopyModeSearchMapConfigOverlay {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    accept: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cancel: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    delete_backward: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    clear_query: Option<BindingConfig>,
+}
+
+impl Default for CopyModeSearchMapConfig {
+    fn default() -> Self {
+        Self {
+            accept: BindingConfig::one("enter"),
+            cancel: BindingConfig::one("esc"),
+            delete_backward: BindingConfig::one("backspace"),
+            clear_query: BindingConfig::one("ctrl+u"),
+            user_fields: BTreeSet::new(),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for CopyModeSearchMapConfig {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        Ok(Self::from_overlay(CopyModeSearchMapConfigOverlay::deserialize(deserializer)?))
+    }
+}
+
+impl CopyModeSearchMapConfig {
+    fn from_overlay(input: CopyModeSearchMapConfigOverlay) -> Self {
+        let mut config = Self::default();
+        macro_rules! apply {
+            ($field:ident) => {
+                if let Some(value) = input.$field {
+                    config.$field = value;
+                    config.user_fields.insert(stringify!($field));
+                }
+            };
+        }
+        apply!(accept);
+        apply!(cancel);
+        apply!(delete_backward);
+        apply!(clear_query);
+        config
+    }
+
+    pub(crate) fn field_is_user_configured(&self, field: &str) -> bool {
+        self.user_fields.contains(field)
+    }
+
+    fn local_profile(&self) -> CopyModeSearchMapConfigOverlay {
+        let mut profile = CopyModeSearchMapConfigOverlay::default();
+        macro_rules! copy_user {
+            ($field:ident) => {
+                if self.user_fields.contains(stringify!($field)) {
+                    profile.$field = Some(self.$field.clone());
+                }
+            };
+        }
+        copy_user!(accept);
+        copy_user!(cancel);
+        copy_user!(delete_backward);
+        copy_user!(clear_query);
+        profile
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CopyModeMapConfig {
+    /// Clear selection/search state, then exit copy mode. Default: "esc".
+    pub cancel: BindingConfig,
+    /// Exit copy mode without copying. Default: "q".
+    pub exit: BindingConfig,
+    /// Copy the selection and exit. Default: ["y", "enter"].
+    pub copy_and_exit: BindingConfig,
+    /// Begin a character selection. Default: ["v", "space"].
+    pub begin_selection: BindingConfig,
+    /// Select the current line. Default: "shift+v".
+    pub select_line: BindingConfig,
+    /// Move the cursor left. Default: ["h", "left"].
+    pub move_left: BindingConfig,
+    /// Move the cursor down. Default: ["j", "down"].
+    pub move_down: BindingConfig,
+    /// Move the cursor up. Default: ["k", "up"].
+    pub move_up: BindingConfig,
+    /// Move the cursor right. Default: ["l", "right"].
+    pub move_right: BindingConfig,
+    /// Move to the top of history. Default: "g".
+    pub history_top: BindingConfig,
+    /// Move to the bottom of history. Default: "shift+g".
+    pub history_bottom: BindingConfig,
+    /// Move to the start of the line. Default: ["0", "home"].
+    pub line_start: BindingConfig,
+    /// Move to the end of the line. Default: ["$", "end"].
+    pub line_end: BindingConfig,
+    /// Move to the first non-blank character. Default: "^".
+    pub first_non_blank: BindingConfig,
+    /// Move one page up. Default: ["pageup", "ctrl+b"].
+    pub page_up: BindingConfig,
+    /// Move one page down. Default: ["pagedown", "ctrl+f"].
+    pub page_down: BindingConfig,
+    /// Move half a page up. Default: "ctrl+u".
+    pub half_page_up: BindingConfig,
+    /// Move half a page down. Default: "ctrl+d".
+    pub half_page_down: BindingConfig,
+    /// Open forward search. Default: "/".
+    pub search_forward: BindingConfig,
+    /// Open backward search. Default: "?".
+    pub search_backward: BindingConfig,
+    /// Repeat the last search. Default: "n".
+    pub repeat_search: BindingConfig,
+    /// Repeat the last search in reverse. Default: "shift+n".
+    pub reverse_search: BindingConfig,
+    /// Move to the next word start. Default: "w".
+    pub word_next_start: BindingConfig,
+    /// Move to the previous word start. Default: "b".
+    pub word_previous_start: BindingConfig,
+    /// Move to the next word end. Default: "e".
+    pub word_next_end: BindingConfig,
+    /// Move to the previous paragraph. Default: "{".
+    pub paragraph_previous: BindingConfig,
+    /// Move to the next paragraph. Default: "}".
+    pub paragraph_next: BindingConfig,
+    /// Bindings used while the copy-mode search prompt is open.
+    pub search: CopyModeSearchMapConfig,
+    #[serde(skip_serializing)]
+    pub(crate) user_fields: BTreeSet<&'static str>,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub(crate) struct CopyModeMapConfigOverlay {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cancel: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    exit: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    copy_and_exit: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    begin_selection: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    select_line: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    move_left: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    move_down: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    move_up: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    move_right: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    history_top: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    history_bottom: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    line_start: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    line_end: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    first_non_blank: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    page_up: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    page_down: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    half_page_up: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    half_page_down: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    search_forward: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    search_backward: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    repeat_search: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reverse_search: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    word_next_start: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    word_previous_start: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    word_next_end: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    paragraph_previous: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    paragraph_next: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    search: Option<CopyModeSearchMapConfigOverlay>,
+}
+
+impl Default for CopyModeMapConfig {
+    fn default() -> Self {
+        let many = |values: &[&str]| {
+            BindingConfig::Many(values.iter().map(|value| (*value).into()).collect())
+        };
+        Self {
+            cancel: BindingConfig::one("esc"),
+            exit: BindingConfig::one("q"),
+            copy_and_exit: many(&["y", "enter"]),
+            begin_selection: many(&["v", "space"]),
+            select_line: BindingConfig::one("shift+v"),
+            move_left: many(&["h", "left"]),
+            move_down: many(&["j", "down"]),
+            move_up: many(&["k", "up"]),
+            move_right: many(&["l", "right"]),
+            history_top: BindingConfig::one("g"),
+            history_bottom: BindingConfig::one("shift+g"),
+            line_start: many(&["0", "home"]),
+            line_end: many(&["$", "end"]),
+            first_non_blank: BindingConfig::one("^"),
+            page_up: many(&["pageup", "ctrl+b"]),
+            page_down: many(&["pagedown", "ctrl+f"]),
+            half_page_up: BindingConfig::one("ctrl+u"),
+            half_page_down: BindingConfig::one("ctrl+d"),
+            search_forward: BindingConfig::one("/"),
+            search_backward: BindingConfig::one("?"),
+            repeat_search: BindingConfig::one("n"),
+            reverse_search: BindingConfig::one("shift+n"),
+            word_next_start: BindingConfig::one("w"),
+            word_previous_start: BindingConfig::one("b"),
+            word_next_end: BindingConfig::one("e"),
+            paragraph_previous: BindingConfig::one("{"),
+            paragraph_next: BindingConfig::one("}"),
+            search: CopyModeSearchMapConfig::default(),
+            user_fields: BTreeSet::new(),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for CopyModeMapConfig {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        Ok(Self::from_overlay(CopyModeMapConfigOverlay::deserialize(deserializer)?))
+    }
+}
+
+impl CopyModeMapConfig {
+    fn from_overlay(input: CopyModeMapConfigOverlay) -> Self {
+        let mut config = Self::default();
+        macro_rules! apply {
+            ($field:ident) => {
+                if let Some(value) = input.$field {
+                    config.$field = value;
+                    config.user_fields.insert(stringify!($field));
+                }
+            };
+        }
+        apply!(cancel);
+        apply!(exit);
+        apply!(copy_and_exit);
+        apply!(begin_selection);
+        apply!(select_line);
+        apply!(move_left);
+        apply!(move_down);
+        apply!(move_up);
+        apply!(move_right);
+        apply!(history_top);
+        apply!(history_bottom);
+        apply!(line_start);
+        apply!(line_end);
+        apply!(first_non_blank);
+        apply!(page_up);
+        apply!(page_down);
+        apply!(half_page_up);
+        apply!(half_page_down);
+        apply!(search_forward);
+        apply!(search_backward);
+        apply!(repeat_search);
+        apply!(reverse_search);
+        apply!(word_next_start);
+        apply!(word_previous_start);
+        apply!(word_next_end);
+        apply!(paragraph_previous);
+        apply!(paragraph_next);
+        if let Some(search) = input.search {
+            config.search = CopyModeSearchMapConfig::from_overlay(search);
+        }
+        config
+    }
+
+    pub(crate) fn field_is_user_configured(&self, field: &str) -> bool {
+        self.user_fields.contains(field)
+    }
+
+    fn local_profile(&self) -> CopyModeMapConfigOverlay {
+        let mut profile = CopyModeMapConfigOverlay::default();
+        macro_rules! copy_user {
+            ($field:ident) => {
+                if self.user_fields.contains(stringify!($field)) {
+                    profile.$field = Some(self.$field.clone());
+                }
+            };
+        }
+        copy_user!(cancel);
+        copy_user!(exit);
+        copy_user!(copy_and_exit);
+        copy_user!(begin_selection);
+        copy_user!(select_line);
+        copy_user!(move_left);
+        copy_user!(move_down);
+        copy_user!(move_up);
+        copy_user!(move_right);
+        copy_user!(history_top);
+        copy_user!(history_bottom);
+        copy_user!(line_start);
+        copy_user!(line_end);
+        copy_user!(first_non_blank);
+        copy_user!(page_up);
+        copy_user!(page_down);
+        copy_user!(half_page_up);
+        copy_user!(half_page_down);
+        copy_user!(search_forward);
+        copy_user!(search_backward);
+        copy_user!(repeat_search);
+        copy_user!(reverse_search);
+        copy_user!(word_next_start);
+        copy_user!(word_previous_start);
+        copy_user!(word_next_end);
+        copy_user!(paragraph_previous);
+        copy_user!(paragraph_next);
+        let search = self.search.local_profile();
+        if !self.search.user_fields.is_empty() {
+            profile.search = Some(search);
+        }
+        profile
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct KeysConfig {
     /// Prefix key to enter prefix mode (e.g. "ctrl+b", "f12", "esc").
     pub prefix: String,
@@ -381,6 +731,8 @@ pub struct KeysConfig {
     pub edit_scrollback: BindingConfig,
     /// Enter keyboard copy mode for the focused pane. Default: "prefix+[".
     pub copy_mode: BindingConfig,
+    /// Bindings used after copy mode is active.
+    pub copy_mode_map: CopyModeMapConfig,
     /// Focus the pane to the left. Default: "prefix+h".
     pub focus_pane_left: BindingConfig,
     /// Focus the pane below. Default: "prefix+j".
@@ -501,6 +853,8 @@ pub(crate) struct KeysConfigOverlay {
     #[serde(skip_serializing_if = "Option::is_none")]
     copy_mode: Option<BindingConfig>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    copy_mode_map: Option<CopyModeMapConfigOverlay>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     focus_pane_left: Option<BindingConfig>,
     #[serde(skip_serializing_if = "Option::is_none")]
     focus_pane_down: Option<BindingConfig>,
@@ -593,6 +947,10 @@ impl<'de> Deserialize<'de> for KeysConfig {
         apply_field!(rename_pane);
         apply_field!(edit_scrollback);
         apply_field!(copy_mode);
+        if let Some(copy_mode_map) = input.copy_mode_map {
+            keys.copy_mode_map = CopyModeMapConfig::from_overlay(copy_mode_map);
+            keys.user_fields.insert("copy_mode_map");
+        }
         apply_field!(focus_pane_left);
         apply_field!(focus_pane_down);
         apply_field!(focus_pane_up);
@@ -691,6 +1049,9 @@ impl KeysConfig {
         copy_effective_action_field!(rename_pane, keybinds.rename_pane);
         copy_effective_action_field!(edit_scrollback, keybinds.edit_scrollback);
         copy_effective_action_field!(copy_mode, keybinds.copy_mode);
+        if self.user_fields.contains("copy_mode_map") {
+            profile.copy_mode_map = Some(self.copy_mode_map.local_profile());
+        }
         copy_effective_action_field!(focus_pane_left, keybinds.focus_pane_left);
         copy_effective_action_field!(focus_pane_down, keybinds.focus_pane_down);
         copy_effective_action_field!(focus_pane_up, keybinds.focus_pane_up);
@@ -972,6 +1333,7 @@ impl Default for KeysConfig {
             rename_pane: BindingConfig::one("prefix+shift+p"),
             edit_scrollback: BindingConfig::one("prefix+e"),
             copy_mode: BindingConfig::one("prefix+["),
+            copy_mode_map: CopyModeMapConfig::default(),
             focus_pane_left: BindingConfig::one("prefix+h"),
             focus_pane_down: BindingConfig::one("prefix+j"),
             focus_pane_up: BindingConfig::one("prefix+k"),

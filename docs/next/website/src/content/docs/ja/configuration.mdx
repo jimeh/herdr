@@ -143,6 +143,23 @@ next_tab = ["prefix+n", "ctrl+alt+]"]
 
 古いカスタムキーバインドを使っていて新しいデフォルトが欲しい場合は、`herdr config reset-keys` を実行してください。Herdr は `config.toml` をバックアップし、`[keys]` と `[[keys.command]]` を削除し、再起動または `herdr server reload-config` の後に組み込みの v2 デフォルトを使います。
 
+### コピーモードのキーマップ
+
+`keys.copy_mode` はコピーモードへの入り方を制御します。コピーモード中のキーは `[keys.copy_mode_map]`、検索プロンプトは `[keys.copy_mode_map.search]` で設定します。設定したフィールドはそのアクションのデフォルトを置き換え、省略したフィールドはデフォルトを保ち、空文字列はアクションを無効にします。メインと検索のマップは独立しているため、同じキーを再利用できます。
+
+コピーモードのバインドに `prefix+` は使えません。設定済みのプレフィックスは、コピーモード中もプレフィックスモードへ入るため予約されています。カスタムバインドが未変更のデフォルトと重なる場合はカスタム側が優先されます。2 つのカスタムアクションが同じキーを使うと、設定リファレンスで先にあるアクションが有効になり、Herdr が診断を表示します。
+
+```toml
+[keys.copy_mode_map]
+move_left = "ctrl+b"
+move_right = "ctrl+f"
+copy_and_exit = ["y", "enter"]
+page_down = ""
+
+[keys.copy_mode_map.search]
+cancel = "ctrl+g"
+```
+
 ## インデックス付きジャンプ
 
 インデックス付きキーバインドは、通常のキーバインドフィールドで `1..9` を使います:

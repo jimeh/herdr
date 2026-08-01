@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Added configurable copy-mode and search-prompt keymaps under `keys.copy_mode_map`, with live reload, effective help labels, and unchanged vi-style defaults.
 - Added `ui.pane_scrollbars = false` to hide terminal pane scrollbars and reclaim their reserved column.
 - Added `ui.tab_bar_position = "bottom"` to place the desktop tab row below terminal panes.
 

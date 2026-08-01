@@ -159,6 +159,52 @@ pub(super) fn keybind_help_groups(app: &AppState) -> Vec<HelpGroup> {
     ];
     groups.push(("panes", panes));
 
+    let copy = &kb.copy_mode_map;
+    groups.push((
+        "copy mode",
+        vec![
+            help_entry(keybind_label(&copy.cancel), "clear / exit"),
+            help_entry(keybind_label(&copy.exit), "exit"),
+            help_entry(keybind_label(&copy.copy_and_exit), "copy and exit"),
+            help_entry(keybind_label(&copy.begin_selection), "begin selection"),
+            help_entry(keybind_label(&copy.select_line), "select line"),
+            help_entry(keybind_label(&copy.move_left), "move left"),
+            help_entry(keybind_label(&copy.move_down), "move down"),
+            help_entry(keybind_label(&copy.move_up), "move up"),
+            help_entry(keybind_label(&copy.move_right), "move right"),
+            help_entry(keybind_label(&copy.history_top), "history top"),
+            help_entry(keybind_label(&copy.history_bottom), "history bottom"),
+            help_entry(keybind_label(&copy.line_start), "line start"),
+            help_entry(keybind_label(&copy.line_end), "line end"),
+            help_entry(keybind_label(&copy.first_non_blank), "first non-blank"),
+            help_entry(keybind_label(&copy.page_up), "page up"),
+            help_entry(keybind_label(&copy.page_down), "page down"),
+            help_entry(keybind_label(&copy.half_page_up), "half page up"),
+            help_entry(keybind_label(&copy.half_page_down), "half page down"),
+            help_entry(keybind_label(&copy.search_forward), "search forward"),
+            help_entry(keybind_label(&copy.search_backward), "search backward"),
+            help_entry(keybind_label(&copy.repeat_search), "repeat search"),
+            help_entry(keybind_label(&copy.reverse_search), "reverse search"),
+            help_entry(keybind_label(&copy.word_next_start), "next word start"),
+            help_entry(keybind_label(&copy.word_previous_start), "previous word start"),
+            help_entry(keybind_label(&copy.word_next_end), "next word end"),
+            help_entry(keybind_label(&copy.paragraph_previous), "previous paragraph"),
+            help_entry(keybind_label(&copy.paragraph_next), "next paragraph"),
+        ],
+    ));
+    groups.push((
+        "copy mode search",
+        vec![
+            help_entry(keybind_label(&copy.search.accept), "accept search"),
+            help_entry(keybind_label(&copy.search.cancel), "cancel search"),
+            help_entry(
+                keybind_label(&copy.search.delete_backward),
+                "delete backward",
+            ),
+            help_entry(keybind_label(&copy.search.clear_query), "clear query"),
+        ],
+    ));
+
     if !kb.custom_commands.is_empty() {
         groups.push((
             "custom",
@@ -416,5 +462,46 @@ mod tests {
         assert_eq!(filtered[0].1[0].1, "close pane");
 
         assert!(filter_keybind_help_groups(groups(), "panes").is_empty());
+    }
+
+    #[test]
+    fn copy_mode_help_uses_effective_main_and_search_bindings() {
+        let config: crate::config::Config = toml::from_str(
+            r#"
+[keys]
+prefix = "f12"
+[keys.copy_mode_map]
+move_left = ["ctrl+b", "left"]
+page_down = ""
+[keys.copy_mode_map.search]
+cancel = "ctrl+g"
+"#,
+        )
+        .unwrap();
+        let mut app = crate::app::state::AppState::test_new();
+        app.keybinds = config.keybinds();
+
+        let groups = keybind_help_groups(&app);
+        let main = groups
+            .iter()
+            .find(|(name, _)| *name == "copy mode")
+            .expect("copy mode group");
+        let search = groups
+            .iter()
+            .find(|(name, _)| *name == "copy mode search")
+            .expect("copy mode search group");
+
+        assert!(main
+            .1
+            .iter()
+            .any(|(key, label)| key == "ctrl+b / left" && label == "move left"));
+        assert!(main
+            .1
+            .iter()
+            .any(|(key, label)| key == "unset" && label == "page down"));
+        assert!(search
+            .1
+            .iter()
+            .any(|(key, label)| key == "ctrl+g" && label == "cancel search"));
     }
 }

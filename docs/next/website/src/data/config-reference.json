@@ -422,6 +422,192 @@
           "description": "Enter keyboard copy mode for the focused pane."
         },
         {
+          "key": "keys.copy_mode_map.cancel",
+          "type": "keybinding",
+          "default": "\"esc\"",
+          "description": "Clear selection or search state, then exit copy mode."
+        },
+        {
+          "key": "keys.copy_mode_map.exit",
+          "type": "keybinding",
+          "default": "\"q\"",
+          "description": "Exit copy mode without copying."
+        },
+        {
+          "key": "keys.copy_mode_map.copy_and_exit",
+          "type": "keybinding",
+          "default": "[\"y\", \"enter\"]",
+          "description": "Copy the selection and exit."
+        },
+        {
+          "key": "keys.copy_mode_map.begin_selection",
+          "type": "keybinding",
+          "default": "[\"v\", \"space\"]",
+          "description": "Begin a character selection."
+        },
+        {
+          "key": "keys.copy_mode_map.select_line",
+          "type": "keybinding",
+          "default": "\"shift+v\"",
+          "description": "Select the current line."
+        },
+        {
+          "key": "keys.copy_mode_map.move_left",
+          "type": "keybinding",
+          "default": "[\"h\", \"left\"]",
+          "description": "Move the copy-mode cursor left."
+        },
+        {
+          "key": "keys.copy_mode_map.move_down",
+          "type": "keybinding",
+          "default": "[\"j\", \"down\"]",
+          "description": "Move the copy-mode cursor down."
+        },
+        {
+          "key": "keys.copy_mode_map.move_up",
+          "type": "keybinding",
+          "default": "[\"k\", \"up\"]",
+          "description": "Move the copy-mode cursor up."
+        },
+        {
+          "key": "keys.copy_mode_map.move_right",
+          "type": "keybinding",
+          "default": "[\"l\", \"right\"]",
+          "description": "Move the copy-mode cursor right."
+        },
+        {
+          "key": "keys.copy_mode_map.history_top",
+          "type": "keybinding",
+          "default": "\"g\"",
+          "description": "Move to the top of pane history."
+        },
+        {
+          "key": "keys.copy_mode_map.history_bottom",
+          "type": "keybinding",
+          "default": "\"shift+g\"",
+          "description": "Move to the bottom of pane history."
+        },
+        {
+          "key": "keys.copy_mode_map.line_start",
+          "type": "keybinding",
+          "default": "[\"0\", \"home\"]",
+          "description": "Move to the start of the line."
+        },
+        {
+          "key": "keys.copy_mode_map.line_end",
+          "type": "keybinding",
+          "default": "[\"$\", \"end\"]",
+          "description": "Move to the end of the line."
+        },
+        {
+          "key": "keys.copy_mode_map.first_non_blank",
+          "type": "keybinding",
+          "default": "\"^\"",
+          "description": "Move to the first non-blank character."
+        },
+        {
+          "key": "keys.copy_mode_map.page_up",
+          "type": "keybinding",
+          "default": "[\"pageup\", \"ctrl+b\"]",
+          "description": "Move one page up."
+        },
+        {
+          "key": "keys.copy_mode_map.page_down",
+          "type": "keybinding",
+          "default": "[\"pagedown\", \"ctrl+f\"]",
+          "description": "Move one page down."
+        },
+        {
+          "key": "keys.copy_mode_map.half_page_up",
+          "type": "keybinding",
+          "default": "\"ctrl+u\"",
+          "description": "Move half a page up."
+        },
+        {
+          "key": "keys.copy_mode_map.half_page_down",
+          "type": "keybinding",
+          "default": "\"ctrl+d\"",
+          "description": "Move half a page down."
+        },
+        {
+          "key": "keys.copy_mode_map.search_forward",
+          "type": "keybinding",
+          "default": "\"/\"",
+          "description": "Open forward search."
+        },
+        {
+          "key": "keys.copy_mode_map.search_backward",
+          "type": "keybinding",
+          "default": "\"?\"",
+          "description": "Open backward search."
+        },
+        {
+          "key": "keys.copy_mode_map.repeat_search",
+          "type": "keybinding",
+          "default": "\"n\"",
+          "description": "Repeat the last search."
+        },
+        {
+          "key": "keys.copy_mode_map.reverse_search",
+          "type": "keybinding",
+          "default": "\"shift+n\"",
+          "description": "Repeat the last search in reverse."
+        },
+        {
+          "key": "keys.copy_mode_map.word_next_start",
+          "type": "keybinding",
+          "default": "\"w\"",
+          "description": "Move to the next word start."
+        },
+        {
+          "key": "keys.copy_mode_map.word_previous_start",
+          "type": "keybinding",
+          "default": "\"b\"",
+          "description": "Move to the previous word start."
+        },
+        {
+          "key": "keys.copy_mode_map.word_next_end",
+          "type": "keybinding",
+          "default": "\"e\"",
+          "description": "Move to the next word end."
+        },
+        {
+          "key": "keys.copy_mode_map.paragraph_previous",
+          "type": "keybinding",
+          "default": "\"{\"",
+          "description": "Move to the previous paragraph."
+        },
+        {
+          "key": "keys.copy_mode_map.paragraph_next",
+          "type": "keybinding",
+          "default": "\"}\"",
+          "description": "Move to the next paragraph."
+        },
+        {
+          "key": "keys.copy_mode_map.search.accept",
+          "type": "keybinding",
+          "default": "\"enter\"",
+          "description": "Submit the current search query."
+        },
+        {
+          "key": "keys.copy_mode_map.search.cancel",
+          "type": "keybinding",
+          "default": "\"esc\"",
+          "description": "Close the search prompt."
+        },
+        {
+          "key": "keys.copy_mode_map.search.delete_backward",
+          "type": "keybinding",
+          "default": "\"backspace\"",
+          "description": "Delete the previous search-query character."
+        },
+        {
+          "key": "keys.copy_mode_map.search.clear_query",
+          "type": "keybinding",
+          "default": "\"ctrl+u\"",
+          "description": "Clear the search query."
+        },
+        {
           "key": "keys.focus_pane_left",
           "type": "keybinding",
           "default": "\"prefix+h\"",

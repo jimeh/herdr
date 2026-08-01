@@ -5,6 +5,7 @@ use crate::{
         state::{CopyModeSearchDirection, CopyModeSearchPrompt, CopyModeSelection, CopyModeState},
         App, AppState, Mode,
     },
+    config::{CopyModeAction, CopyModeSearchAction},
     input::TerminalKey,
     selection::Selection,
     terminal::TerminalRuntimeRegistry,
@@ -83,8 +84,19 @@ impl AppState {
         if self.handle_copy_mode_search_prompt_key(terminal_runtimes, key.clone()) {
             return;
         }
-        match key.code {
-            KeyCode::Esc => {
+        let Some(action) = self.keybinds.copy_mode_map.action_for_key(&key) else {
+            return;
+        };
+        self.execute_copy_mode_action(terminal_runtimes, action);
+    }
+
+    fn execute_copy_mode_action(
+        &mut self,
+        terminal_runtimes: &TerminalRuntimeRegistry,
+        action: CopyModeAction,
+    ) {
+        match action {
+            CopyModeAction::Cancel => {
                 let should_clear = self.copy_mode.as_ref().is_some_and(|copy_mode| {
                     copy_mode.selection.is_some()
                         || !copy_mode.search.query.is_empty()
@@ -107,90 +119,43 @@ impl AppState {
                     return;
                 }
                 self.exit_copy_mode(terminal_runtimes, false);
-                return;
             }
-            KeyCode::Enter => {
-                self.exit_copy_mode(terminal_runtimes, true);
-                return;
+            CopyModeAction::Exit => self.exit_copy_mode(terminal_runtimes, false),
+            CopyModeAction::CopyAndExit => self.exit_copy_mode(terminal_runtimes, true),
+            CopyModeAction::BeginSelection => self.begin_copy_mode_selection(terminal_runtimes),
+            CopyModeAction::SelectLine => self.select_copy_mode_line(terminal_runtimes),
+            CopyModeAction::MoveLeft => self.move_copy_cursor(terminal_runtimes, 0, -1),
+            CopyModeAction::MoveDown => self.move_copy_cursor(terminal_runtimes, 1, 0),
+            CopyModeAction::MoveUp => self.move_copy_cursor(terminal_runtimes, -1, 0),
+            CopyModeAction::MoveRight => self.move_copy_cursor(terminal_runtimes, 0, 1),
+            CopyModeAction::HistoryTop => self.copy_mode_history_top(terminal_runtimes),
+            CopyModeAction::HistoryBottom => self.copy_mode_history_bottom(terminal_runtimes),
+            CopyModeAction::LineStart => self.copy_mode_line_edge(terminal_runtimes, false),
+            CopyModeAction::LineEnd => self.copy_mode_line_edge(terminal_runtimes, true),
+            CopyModeAction::FirstNonBlank => self.copy_mode_first_non_blank(terminal_runtimes),
+            CopyModeAction::PageUp => self.scroll_copy_mode_page(terminal_runtimes, -1, false),
+            CopyModeAction::PageDown => self.scroll_copy_mode_page(terminal_runtimes, 1, false),
+            CopyModeAction::HalfPageUp => self.scroll_copy_mode_page(terminal_runtimes, -1, true),
+            CopyModeAction::HalfPageDown => self.scroll_copy_mode_page(terminal_runtimes, 1, true),
+            CopyModeAction::SearchForward => {
+                self.open_copy_mode_search(CopyModeSearchDirection::Forward)
             }
-            KeyCode::Left => {
-                self.move_copy_cursor(terminal_runtimes, 0, -1);
-                return;
+            CopyModeAction::SearchBackward => {
+                self.open_copy_mode_search(CopyModeSearchDirection::Backward)
             }
-            KeyCode::Down => {
-                self.move_copy_cursor(terminal_runtimes, 1, 0);
-                return;
+            CopyModeAction::RepeatSearch => self.repeat_copy_mode_search(terminal_runtimes, false),
+            CopyModeAction::ReverseSearch => self.repeat_copy_mode_search(terminal_runtimes, true),
+            CopyModeAction::WordNextStart => {
+                self.copy_mode_word_motion(terminal_runtimes, WordMotion::NextStart)
             }
-            KeyCode::Up => {
-                self.move_copy_cursor(terminal_runtimes, -1, 0);
-                return;
+            CopyModeAction::WordPreviousStart => {
+                self.copy_mode_word_motion(terminal_runtimes, WordMotion::PreviousStart)
             }
-            KeyCode::Right => {
-                self.move_copy_cursor(terminal_runtimes, 0, 1);
-                return;
+            CopyModeAction::WordNextEnd => {
+                self.copy_mode_word_motion(terminal_runtimes, WordMotion::NextEnd)
             }
-            KeyCode::PageUp => {
-                self.scroll_copy_mode_page(terminal_runtimes, -1, false);
-                return;
-            }
-            KeyCode::PageDown => {
-                self.scroll_copy_mode_page(terminal_runtimes, 1, false);
-                return;
-            }
-            KeyCode::Home => {
-                self.copy_mode_line_edge(terminal_runtimes, false);
-                return;
-            }
-            KeyCode::End => {
-                self.copy_mode_line_edge(terminal_runtimes, true);
-                return;
-            }
-            _ => {}
-        }
-
-        match (key.code, key.modifiers) {
-            (KeyCode::Char('b'), mods) if mods.contains(KeyModifiers::CONTROL) => {
-                self.scroll_copy_mode_page(terminal_runtimes, -1, false)
-            }
-            (KeyCode::Char('f'), mods) if mods.contains(KeyModifiers::CONTROL) => {
-                self.scroll_copy_mode_page(terminal_runtimes, 1, false)
-            }
-            (KeyCode::Char('u'), mods) if mods.contains(KeyModifiers::CONTROL) => {
-                self.scroll_copy_mode_page(terminal_runtimes, -1, true)
-            }
-            (KeyCode::Char('d'), mods) if mods.contains(KeyModifiers::CONTROL) => {
-                self.scroll_copy_mode_page(terminal_runtimes, 1, true)
-            }
-            _ => {}
-        }
-
-        let Some(ch) = copy_mode_command_char(key) else {
-            return;
-        };
-        match ch {
-            'q' => self.exit_copy_mode(terminal_runtimes, false),
-            'y' => self.exit_copy_mode(terminal_runtimes, true),
-            'v' | ' ' => self.begin_copy_mode_selection(terminal_runtimes),
-            'V' => self.select_copy_mode_line(terminal_runtimes),
-            'h' => self.move_copy_cursor(terminal_runtimes, 0, -1),
-            'j' => self.move_copy_cursor(terminal_runtimes, 1, 0),
-            'k' => self.move_copy_cursor(terminal_runtimes, -1, 0),
-            'l' => self.move_copy_cursor(terminal_runtimes, 0, 1),
-            'g' => self.copy_mode_history_top(terminal_runtimes),
-            'G' => self.copy_mode_history_bottom(terminal_runtimes),
-            '0' => self.copy_mode_line_edge(terminal_runtimes, false),
-            '$' => self.copy_mode_line_edge(terminal_runtimes, true),
-            '^' => self.copy_mode_first_non_blank(terminal_runtimes),
-            '/' => self.open_copy_mode_search(CopyModeSearchDirection::Forward),
-            '?' => self.open_copy_mode_search(CopyModeSearchDirection::Backward),
-            'n' => self.repeat_copy_mode_search(terminal_runtimes, false),
-            'N' => self.repeat_copy_mode_search(terminal_runtimes, true),
-            'w' => self.copy_mode_word_motion(terminal_runtimes, WordMotion::NextStart),
-            'b' => self.copy_mode_word_motion(terminal_runtimes, WordMotion::PreviousStart),
-            'e' => self.copy_mode_word_motion(terminal_runtimes, WordMotion::NextEnd),
-            '{' => self.copy_mode_paragraph(terminal_runtimes, -1),
-            '}' => self.copy_mode_paragraph(terminal_runtimes, 1),
-            _ => {}
+            CopyModeAction::ParagraphPrevious => self.copy_mode_paragraph(terminal_runtimes, -1),
+            CopyModeAction::ParagraphNext => self.copy_mode_paragraph(terminal_runtimes, 1),
         }
     }
 
@@ -199,32 +164,39 @@ impl AppState {
         terminal_runtimes: &TerminalRuntimeRegistry,
         key: TerminalKey,
     ) -> bool {
+        let Some(action) = self.keybinds.copy_mode_map.search.action_for_key(&key) else {
+            let Some(copy_mode) = self.copy_mode.as_mut() else {
+                return false;
+            };
+            let Some(prompt) = copy_mode.search.prompt.as_mut() else {
+                return false;
+            };
+            if let Some(ch) = copy_mode_command_char(key) {
+                prompt.query.push(ch);
+            }
+            return true;
+        };
         let Some(copy_mode) = self.copy_mode.as_mut() else {
             return false;
         };
         let Some(prompt) = copy_mode.search.prompt.as_mut() else {
             return false;
         };
-        match key.code {
-            KeyCode::Esc => {
+        match action {
+            CopyModeSearchAction::Cancel => {
                 copy_mode.search.prompt = None;
             }
-            KeyCode::Enter => {
+            CopyModeSearchAction::Accept => {
                 let direction = prompt.direction;
                 let query = std::mem::take(&mut prompt.query);
                 copy_mode.search.prompt = None;
                 self.submit_copy_mode_search(terminal_runtimes, query, direction, false);
             }
-            KeyCode::Backspace => {
+            CopyModeSearchAction::DeleteBackward => {
                 prompt.query.pop();
             }
-            KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            CopyModeSearchAction::ClearQuery => {
                 prompt.query.clear();
-            }
-            _ => {
-                if let Some(ch) = copy_mode_command_char(key) {
-                    prompt.query.push(ch);
-                }
             }
         }
         true

@@ -143,6 +143,23 @@ next_tab = ["prefix+n", "ctrl+alt+]"]
 
 如果你已有旧的自定义按键绑定，并想使用新的默认值，请运行 `herdr config reset-keys`。Herdr 会备份 `config.toml`，移除 `[keys]` 和 `[[keys.command]]`，并在重启或执行 `herdr server reload-config` 后使用内置的 v2 默认值。
 
+### 复制模式键位图
+
+`keys.copy_mode` 控制如何进入复制模式。进入后使用 `[keys.copy_mode_map]` 配置按键,搜索提示框使用 `[keys.copy_mode_map.search]`。已配置的字段会替换该操作的默认键;省略的字段保留默认值,空字符串则禁用该操作。主键位图和搜索键位图相互独立,因此可以复用同一个键。
+
+复制模式按键不能使用 `prefix+`。配置的前缀键仍会在复制模式中进入前缀模式,因此它是保留键。自定义按键与未修改的默认按键冲突时,自定义按键优先。两个自定义操作使用同一个键时,配置参考中排在前面的操作保持有效,Herdr 会显示诊断信息。
+
+```toml
+[keys.copy_mode_map]
+move_left = "ctrl+b"
+move_right = "ctrl+f"
+copy_and_exit = ["y", "enter"]
+page_down = ""
+
+[keys.copy_mode_map.search]
+cancel = "ctrl+g"
+```
+
 ## 索引跳转
 
 索引式按键绑定在普通按键绑定字段中使用 `1..9`：

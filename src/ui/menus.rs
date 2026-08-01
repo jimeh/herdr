@@ -73,18 +73,21 @@ pub(super) fn render_copy_mode_overlay(app: &AppState, frame: &mut Frame, area: 
     let Some(copy_mode) = app.copy_mode.as_ref() else {
         return;
     };
+    let bindings = &app.keybinds.copy_mode_map;
     let line = if let Some(prompt) = copy_mode.search.prompt.as_ref() {
         let marker = match prompt.direction {
             crate::app::state::CopyModeSearchDirection::Forward => "/",
             crate::app::state::CopyModeSearchDirection::Backward => "?",
         };
+        let accept = bindings.search.accept.primary_label().unwrap_or("unset");
+        let cancel = bindings.search.cancel.primary_label().unwrap_or("unset");
         Line::from(vec![
             Span::styled(" COPY ", mode_style),
             Span::raw(" "),
             Span::styled(marker, key),
             Span::styled(prompt.query.clone(), Style::default().fg(app.palette.text)),
             Span::styled("█", key),
-            Span::styled("  enter search  esc cancel", dim),
+            Span::styled(format!("  {accept} search  {cancel} cancel"), dim),
         ])
     } else {
         let select = if copy_mode.selection.is_some() {
@@ -98,28 +101,79 @@ pub(super) fn render_copy_mode_overlay(app: &AppState, frame: &mut Frame, area: 
             .map(|current| format!(" {}/{}", current + 1, copy_mode.search.matches.len()))
             .or_else(|| (!copy_mode.search.query.is_empty()).then(|| " 0/0".to_string()))
             .unwrap_or_default();
-        let (exit_keys, exit_label) =
-            if copy_mode.search.query.is_empty() && copy_mode.selection.is_none() {
-                ("q/esc", " exit")
-            } else {
-                ("esc", " clear  q exit")
-            };
-        Line::from(vec![
+        let movement = [
+            bindings.move_left.primary_label(),
+            bindings.move_down.primary_label(),
+            bindings.move_up.primary_label(),
+            bindings.move_right.primary_label(),
+            bindings.word_next_start.primary_label(),
+            bindings.word_previous_start.primary_label(),
+            bindings.word_next_end.primary_label(),
+            bindings.paragraph_previous.primary_label(),
+            bindings.paragraph_next.primary_label(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("/");
+        let search = [
+            bindings.search_forward.primary_label(),
+            bindings.search_backward.primary_label(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" ");
+        let mut spans = vec![
             Span::styled(" COPY ", mode_style),
             Span::raw(" "),
-            Span::styled("h/j/k/l w/b/e { }", key),
+            Span::styled(movement, key),
             Span::styled(" move  ", dim),
-            Span::styled("/ ?", key),
+            Span::styled(search, key),
             Span::styled(" search  ", dim),
-            Span::styled("n/N", key),
+            Span::styled(
+                format!(
+                    "{}/{}",
+                    bindings.repeat_search.primary_label().unwrap_or("unset"),
+                    bindings.reverse_search.primary_label().unwrap_or("unset")
+                ),
+                key,
+            ),
             Span::styled(format!(" repeat{match_status}  "), dim),
-            Span::styled("v/space", key),
+            Span::styled(
+                bindings.begin_selection.primary_label().unwrap_or("unset"),
+                key,
+            ),
             Span::styled(format!(" {select}  "), dim),
-            Span::styled("y/enter", key),
+            Span::styled(
+                bindings.copy_and_exit.primary_label().unwrap_or("unset"),
+                key,
+            ),
             Span::styled(" copy  ", dim),
-            Span::styled(exit_keys, key),
-            Span::styled(exit_label, dim),
-        ])
+        ];
+        if copy_mode.search.query.is_empty() && copy_mode.selection.is_none() {
+            spans.push(Span::styled(
+                format!(
+                    "{}/{}",
+                    bindings.exit.primary_label().unwrap_or("unset"),
+                    bindings.cancel.primary_label().unwrap_or("unset")
+                ),
+                key,
+            ));
+            spans.push(Span::styled(" exit", dim));
+        } else {
+            spans.push(Span::styled(
+                bindings.cancel.primary_label().unwrap_or("unset"),
+                key,
+            ));
+            spans.push(Span::styled(" clear  ", dim));
+            spans.push(Span::styled(
+                bindings.exit.primary_label().unwrap_or("unset"),
+                key,
+            ));
+            spans.push(Span::styled(" exit", dim));
+        }
+        Line::from(spans)
     };
 
     let overlay_y = area.y + area.height.saturating_sub(1);

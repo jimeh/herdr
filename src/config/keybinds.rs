@@ -150,6 +150,14 @@ impl BindingTrigger {
 pub struct ResolvedBinding {
     pub trigger: BindingTrigger,
     pub label: String,
+    modifier_policy: ModifierPolicy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum ModifierPolicy {
+    #[default]
+    Exact,
+    LegacyCopyMode,
 }
 
 impl ResolvedBinding {
@@ -159,7 +167,12 @@ impl ResolvedBinding {
     }
 
     fn matches_terminal_key(&self, key: &TerminalKey) -> bool {
-        terminal_key_matches_combo(key, self.trigger.combo())
+        match self.modifier_policy {
+            ModifierPolicy::Exact => terminal_key_matches_combo(key, self.trigger.combo()),
+            ModifierPolicy::LegacyCopyMode => {
+                terminal_key_matches_copy_mode_legacy(key, self.trigger.combo())
+            }
+        }
     }
 }
 
@@ -224,6 +237,10 @@ impl ActionKeybinds {
             .iter()
             .map(|binding| binding.label.clone())
             .collect()
+    }
+
+    pub fn primary_label(&self) -> Option<&str> {
+        self.bindings.first().map(|binding| binding.label.as_str())
     }
 
     pub fn label(&self) -> Option<String> {
@@ -302,10 +319,139 @@ pub struct NavigateKeybinds {
     pub pane_right: ActionKeybinds,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopyModeAction {
+    Cancel,
+    Exit,
+    CopyAndExit,
+    BeginSelection,
+    SelectLine,
+    MoveLeft,
+    MoveDown,
+    MoveUp,
+    MoveRight,
+    HistoryTop,
+    HistoryBottom,
+    LineStart,
+    LineEnd,
+    FirstNonBlank,
+    PageUp,
+    PageDown,
+    HalfPageUp,
+    HalfPageDown,
+    SearchForward,
+    SearchBackward,
+    RepeatSearch,
+    ReverseSearch,
+    WordNextStart,
+    WordPreviousStart,
+    WordNextEnd,
+    ParagraphPrevious,
+    ParagraphNext,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopyModeSearchAction {
+    Accept,
+    Cancel,
+    DeleteBackward,
+    ClearQuery,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct CopyModeSearchKeybinds {
+    pub accept: ActionKeybinds,
+    pub cancel: ActionKeybinds,
+    pub delete_backward: ActionKeybinds,
+    pub clear_query: ActionKeybinds,
+}
+
+impl CopyModeSearchKeybinds {
+    pub fn action_for_key(&self, key: &TerminalKey) -> Option<CopyModeSearchAction> {
+        [
+            (CopyModeSearchAction::Accept, &self.accept),
+            (CopyModeSearchAction::Cancel, &self.cancel),
+            (CopyModeSearchAction::DeleteBackward, &self.delete_backward),
+            (CopyModeSearchAction::ClearQuery, &self.clear_query),
+        ]
+        .into_iter()
+        .find_map(|(action, bindings)| bindings.matches_direct_key(key).then_some(action))
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct CopyModeKeybinds {
+    pub cancel: ActionKeybinds,
+    pub exit: ActionKeybinds,
+    pub copy_and_exit: ActionKeybinds,
+    pub begin_selection: ActionKeybinds,
+    pub select_line: ActionKeybinds,
+    pub move_left: ActionKeybinds,
+    pub move_down: ActionKeybinds,
+    pub move_up: ActionKeybinds,
+    pub move_right: ActionKeybinds,
+    pub history_top: ActionKeybinds,
+    pub history_bottom: ActionKeybinds,
+    pub line_start: ActionKeybinds,
+    pub line_end: ActionKeybinds,
+    pub first_non_blank: ActionKeybinds,
+    pub page_up: ActionKeybinds,
+    pub page_down: ActionKeybinds,
+    pub half_page_up: ActionKeybinds,
+    pub half_page_down: ActionKeybinds,
+    pub search_forward: ActionKeybinds,
+    pub search_backward: ActionKeybinds,
+    pub repeat_search: ActionKeybinds,
+    pub reverse_search: ActionKeybinds,
+    pub word_next_start: ActionKeybinds,
+    pub word_previous_start: ActionKeybinds,
+    pub word_next_end: ActionKeybinds,
+    pub paragraph_previous: ActionKeybinds,
+    pub paragraph_next: ActionKeybinds,
+    pub search: CopyModeSearchKeybinds,
+}
+
+impl CopyModeKeybinds {
+    pub fn action_for_key(&self, key: &TerminalKey) -> Option<CopyModeAction> {
+        [
+            (CopyModeAction::Cancel, &self.cancel),
+            (CopyModeAction::Exit, &self.exit),
+            (CopyModeAction::CopyAndExit, &self.copy_and_exit),
+            (CopyModeAction::BeginSelection, &self.begin_selection),
+            (CopyModeAction::SelectLine, &self.select_line),
+            (CopyModeAction::MoveLeft, &self.move_left),
+            (CopyModeAction::MoveDown, &self.move_down),
+            (CopyModeAction::MoveUp, &self.move_up),
+            (CopyModeAction::MoveRight, &self.move_right),
+            (CopyModeAction::HistoryTop, &self.history_top),
+            (CopyModeAction::HistoryBottom, &self.history_bottom),
+            (CopyModeAction::LineStart, &self.line_start),
+            (CopyModeAction::LineEnd, &self.line_end),
+            (CopyModeAction::FirstNonBlank, &self.first_non_blank),
+            (CopyModeAction::PageUp, &self.page_up),
+            (CopyModeAction::PageDown, &self.page_down),
+            (CopyModeAction::HalfPageUp, &self.half_page_up),
+            (CopyModeAction::HalfPageDown, &self.half_page_down),
+            (CopyModeAction::SearchForward, &self.search_forward),
+            (CopyModeAction::SearchBackward, &self.search_backward),
+            (CopyModeAction::RepeatSearch, &self.repeat_search),
+            (CopyModeAction::ReverseSearch, &self.reverse_search),
+            (CopyModeAction::WordNextStart, &self.word_next_start),
+            (CopyModeAction::WordPreviousStart, &self.word_previous_start),
+            (CopyModeAction::WordNextEnd, &self.word_next_end),
+            (CopyModeAction::ParagraphPrevious, &self.paragraph_previous),
+            (CopyModeAction::ParagraphNext, &self.paragraph_next),
+        ]
+        .into_iter()
+        .find_map(|(action, bindings)| bindings.matches_direct_key(key).then_some(action))
+    }
+}
+
 /// Parsed keybinds for Herdr actions.
 #[derive(Debug, Clone)]
 pub struct Keybinds {
     pub navigate: NavigateKeybinds,
+    pub copy_mode_map: CopyModeKeybinds,
     pub help: ActionKeybinds,
     pub settings: ActionKeybinds,
     pub new_workspace: ActionKeybinds,
@@ -452,6 +598,10 @@ impl Config {
         let mut navigate_registry = BindingRegistry::new(prefix, prefix_source);
         navigate_registry.reserve_direct(prefix, "keys.prefix", prefix_source);
         reserve_navigate_runtime_keys(&mut navigate_registry);
+        let mut copy_mode_registry = BindingRegistry::new(prefix, prefix_source);
+        copy_mode_registry.reserve_direct(prefix, "keys.prefix", prefix_source);
+        let mut copy_mode_search_registry = BindingRegistry::new(prefix, prefix_source);
+        copy_mode_search_registry.reserve_direct(prefix, "keys.prefix", prefix_source);
 
         macro_rules! empty_action {
             () => {
@@ -468,6 +618,7 @@ impl Config {
                 pane_up: empty_action!(),
                 pane_right: empty_action!(),
             },
+            copy_mode_map: CopyModeKeybinds::default(),
             help: empty_action!(),
             settings: empty_action!(),
             new_workspace: empty_action!(),
@@ -574,8 +725,73 @@ impl Config {
                 }
             };
         }
+        macro_rules! apply_copy_mode {
+            ($target:expr, $field:ident, $source:expr) => {
+                if self.keys.copy_mode_map.field_is_user_configured(stringify!($field))
+                    == ($source == BindingSource::User)
+                {
+                    $target = parse_copy_mode_action_bindings(
+                        concat!("keys.copy_mode_map.", stringify!($field)),
+                        &self.keys.copy_mode_map.$field,
+                        &mut copy_mode_registry,
+                        &mut diagnostics,
+                        $source,
+                    );
+                }
+            };
+        }
+        macro_rules! apply_copy_mode_search {
+            ($target:expr, $field:ident, $source:expr) => {
+                if self.keys.copy_mode_map.search.field_is_user_configured(stringify!($field))
+                    == ($source == BindingSource::User)
+                {
+                    $target = parse_copy_mode_action_bindings(
+                        concat!("keys.copy_mode_map.search.", stringify!($field)),
+                        &self.keys.copy_mode_map.search.$field,
+                        &mut copy_mode_search_registry,
+                        &mut diagnostics,
+                        $source,
+                    );
+                }
+            };
+        }
 
         for source in [BindingSource::User, BindingSource::Default] {
+            apply_copy_mode!(keybinds.copy_mode_map.cancel, cancel, source);
+            apply_copy_mode!(keybinds.copy_mode_map.exit, exit, source);
+            apply_copy_mode!(keybinds.copy_mode_map.copy_and_exit, copy_and_exit, source);
+            apply_copy_mode!(keybinds.copy_mode_map.begin_selection, begin_selection, source);
+            apply_copy_mode!(keybinds.copy_mode_map.select_line, select_line, source);
+            apply_copy_mode!(keybinds.copy_mode_map.move_left, move_left, source);
+            apply_copy_mode!(keybinds.copy_mode_map.move_down, move_down, source);
+            apply_copy_mode!(keybinds.copy_mode_map.move_up, move_up, source);
+            apply_copy_mode!(keybinds.copy_mode_map.move_right, move_right, source);
+            apply_copy_mode!(keybinds.copy_mode_map.history_top, history_top, source);
+            apply_copy_mode!(keybinds.copy_mode_map.history_bottom, history_bottom, source);
+            apply_copy_mode!(keybinds.copy_mode_map.line_start, line_start, source);
+            apply_copy_mode!(keybinds.copy_mode_map.line_end, line_end, source);
+            apply_copy_mode!(keybinds.copy_mode_map.first_non_blank, first_non_blank, source);
+            apply_copy_mode!(keybinds.copy_mode_map.page_up, page_up, source);
+            apply_copy_mode!(keybinds.copy_mode_map.page_down, page_down, source);
+            apply_copy_mode!(keybinds.copy_mode_map.half_page_up, half_page_up, source);
+            apply_copy_mode!(keybinds.copy_mode_map.half_page_down, half_page_down, source);
+            apply_copy_mode!(keybinds.copy_mode_map.search_forward, search_forward, source);
+            apply_copy_mode!(keybinds.copy_mode_map.search_backward, search_backward, source);
+            apply_copy_mode!(keybinds.copy_mode_map.repeat_search, repeat_search, source);
+            apply_copy_mode!(keybinds.copy_mode_map.reverse_search, reverse_search, source);
+            apply_copy_mode!(keybinds.copy_mode_map.word_next_start, word_next_start, source);
+            apply_copy_mode!(keybinds.copy_mode_map.word_previous_start, word_previous_start, source);
+            apply_copy_mode!(keybinds.copy_mode_map.word_next_end, word_next_end, source);
+            apply_copy_mode!(keybinds.copy_mode_map.paragraph_previous, paragraph_previous, source);
+            apply_copy_mode!(keybinds.copy_mode_map.paragraph_next, paragraph_next, source);
+            apply_copy_mode_search!(keybinds.copy_mode_map.search.accept, accept, source);
+            apply_copy_mode_search!(keybinds.copy_mode_map.search.cancel, cancel, source);
+            apply_copy_mode_search!(
+                keybinds.copy_mode_map.search.delete_backward,
+                delete_backward,
+                source
+            );
+            apply_copy_mode_search!(keybinds.copy_mode_map.search.clear_query, clear_query, source);
             apply_navigate!(
                 keybinds.navigate.workspace_up,
                 navigate_workspace_up,
@@ -813,6 +1029,75 @@ fn parse_action_bindings(
     ActionKeybinds { bindings }
 }
 
+fn parse_copy_mode_action_bindings(
+    field: &str,
+    config: &BindingConfig,
+    registry: &mut BindingRegistry,
+    diagnostics: &mut Vec<String>,
+    source: BindingSource,
+) -> ActionKeybinds {
+    let mut bindings = Vec::new();
+    for raw in config.values() {
+        let raw = raw.trim();
+        if raw.is_empty() {
+            continue;
+        }
+        let Some(parsed) = parse_binding_string(raw) else {
+            let diag = format!("invalid keybinding: {field} = {raw:?}; disabling binding");
+            warn!(message = %diag, "config diagnostic");
+            diagnostics.push(diag);
+            continue;
+        };
+        let ParsedBinding::Single(mut binding) = parsed else {
+            let diag = format!("range keybinding is not valid in copy mode: {field} = {raw:?}; disabling binding");
+            warn!(message = %diag, "config diagnostic");
+            diagnostics.push(diag);
+            continue;
+        };
+        if binding.trigger.is_prefix() {
+            let diag = format!(
+                "copy-mode keybinding must not include prefix: {field} = {raw:?}; disabling binding"
+            );
+            warn!(message = %diag, "config diagnostic");
+            diagnostics.push(diag);
+            continue;
+        }
+
+        let is_prefix = normalize_key_combo(binding.trigger.combo()) == registry.prefix_combo;
+        if is_prefix && source == BindingSource::User {
+            let diag = format!(
+                "reserved copy-mode keybinding: {field} = {raw:?} uses keys.prefix; disabling binding"
+            );
+            warn!(message = %diag, "config diagnostic");
+            diagnostics.push(diag);
+            continue;
+        }
+
+        if let Some(first_binding) = registry.conflict(&binding) {
+            let default_prefix_alias = is_prefix && source == BindingSource::Default;
+            if !default_prefix_alias {
+                if source == BindingSource::Default && first_binding.source == BindingSource::User {
+                    continue;
+                }
+                let diag = format!(
+                    "{}: kept {}, disabled {field}",
+                    binding.label, first_binding.field
+                );
+                warn!(message = %diag, "config diagnostic");
+                diagnostics.push(diag);
+                continue;
+            }
+        }
+
+        if source == BindingSource::Default {
+            binding.modifier_policy = ModifierPolicy::LegacyCopyMode;
+        }
+        registry.register(&binding, field, source);
+        bindings.push(binding);
+    }
+    ActionKeybinds { bindings }
+}
+
 fn parse_navigate_bindings(
     field: &'static str,
     config: &BindingConfig,
@@ -943,6 +1228,7 @@ fn append_legacy_indexed_bindings(
         let binding = ResolvedBinding {
             trigger: BindingTrigger::Direct(combo),
             label: format!("{}+{idx}", configured_label.trim()),
+            modifier_policy: ModifierPolicy::Exact,
         };
         if reject_binding(field, &binding, registry, diagnostics, source) {
             continue;
@@ -1068,6 +1354,7 @@ fn parse_binding_string(raw: &str) -> Option<ParsedBinding> {
                     } else {
                         key_label
                     },
+                    modifier_policy: ModifierPolicy::Exact,
                 }
             })
             .collect();
@@ -1087,6 +1374,7 @@ fn parse_binding_string(raw: &str) -> Option<ParsedBinding> {
             BindingTrigger::Direct(combo)
         },
         label,
+        modifier_policy: ModifierPolicy::Exact,
     }))
 }
 
@@ -1120,6 +1408,10 @@ pub fn format_key_combo(binding: KeyCombo) -> String {
         KeyCode::Tab => "tab".to_string(),
         KeyCode::BackTab => "shift+tab".to_string(),
         KeyCode::Backspace => "backspace".to_string(),
+        KeyCode::Home => "home".to_string(),
+        KeyCode::End => "end".to_string(),
+        KeyCode::PageUp => "pageup".to_string(),
+        KeyCode::PageDown => "pagedown".to_string(),
         KeyCode::Left => "left".to_string(),
         KeyCode::Right => "right".to_string(),
         KeyCode::Up => "up".to_string(),
@@ -1230,6 +1522,10 @@ pub(crate) fn parse_key_combo(s: &str) -> Option<KeyCombo> {
         }
         "tab" => KeyCode::Tab,
         "backspace" | "bs" => KeyCode::Backspace,
+        "home" => KeyCode::Home,
+        "end" => KeyCode::End,
+        "pageup" | "page_up" => KeyCode::PageUp,
+        "pagedown" | "page_down" => KeyCode::PageDown,
         "left" => KeyCode::Left,
         "right" => KeyCode::Right,
         "up" => KeyCode::Up,
@@ -1305,6 +1601,29 @@ pub fn key_event_matches_combo(key: &KeyEvent, combo: KeyCombo) -> bool {
 
 pub fn terminal_key_matches_combo(key: &TerminalKey, combo: KeyCombo) -> bool {
     key_parts_match_combo(key.code, key.modifiers, key.shifted_codepoint, combo)
+}
+
+fn terminal_key_matches_copy_mode_legacy(key: &TerminalKey, combo: KeyCombo) -> bool {
+    if terminal_key_matches_combo(key, combo) {
+        return true;
+    }
+    let (actual_code, actual_modifiers) = normalize_key_combo((key.code, key.modifiers));
+    let (expected_code, expected_modifiers) = normalize_key_combo(combo);
+    let legacy_modifier_superset = (!matches!(expected_code, KeyCode::Char(_))
+        || expected_modifiers.contains(KeyModifiers::CONTROL))
+        && actual_modifiers.contains(expected_modifiers)
+        && key_codes_match(
+            actual_code,
+            actual_modifiers,
+            expected_code,
+            expected_modifiers,
+            key.shifted_codepoint,
+        );
+    legacy_modifier_superset
+        || actual_modifiers == KeyModifiers::SHIFT
+            && matches!((actual_code, expected_code),
+                (KeyCode::Char(actual), KeyCode::Char(expected))
+                    if shifted_ascii_char(actual) == Some(expected))
 }
 
 fn key_parts_match_combo(
@@ -1423,6 +1742,17 @@ fn shifted_char_matches_expected(
         return true;
     }
     matches!(actual_code, KeyCode::Char(actual) if actual == expected && is_shifted_punctuation(expected))
+}
+
+fn shifted_ascii_char(ch: char) -> Option<char> {
+    Some(match ch {
+        'a'..='z' => ch.to_ascii_uppercase(),
+        '1' => '!', '2' => '@', '3' => '#', '4' => '$', '5' => '%',
+        '6' => '^', '7' => '&', '8' => '*', '9' => '(', '0' => ')',
+        '-' => '_', '=' => '+', '[' => '{', ']' => '}', '\\' => '|',
+        ';' => ':', '\'' => '"', ',' => '<', '.' => '>', '/' => '?', '`' => '~',
+        _ => return None,
+    })
 }
 
 fn is_shifted_punctuation(ch: char) -> bool {
@@ -1588,6 +1918,176 @@ next_tab = "prefix+n"
                 KeyCode::Char('['),
                 KeyModifiers::empty()
             ))]
+        );
+    }
+
+    #[test]
+    fn copy_mode_defaults_resolve_every_legacy_alias() {
+        let keybinds = Config::default().keybinds().copy_mode_map;
+        let cases = [
+            ("esc", CopyModeAction::Cancel),
+            ("q", CopyModeAction::Exit),
+            ("y", CopyModeAction::CopyAndExit),
+            ("enter", CopyModeAction::CopyAndExit),
+            ("v", CopyModeAction::BeginSelection),
+            ("space", CopyModeAction::BeginSelection),
+            ("shift+v", CopyModeAction::SelectLine),
+            ("h", CopyModeAction::MoveLeft),
+            ("left", CopyModeAction::MoveLeft),
+            ("j", CopyModeAction::MoveDown),
+            ("down", CopyModeAction::MoveDown),
+            ("k", CopyModeAction::MoveUp),
+            ("up", CopyModeAction::MoveUp),
+            ("l", CopyModeAction::MoveRight),
+            ("right", CopyModeAction::MoveRight),
+            ("g", CopyModeAction::HistoryTop),
+            ("shift+g", CopyModeAction::HistoryBottom),
+            ("0", CopyModeAction::LineStart),
+            ("home", CopyModeAction::LineStart),
+            ("$", CopyModeAction::LineEnd),
+            ("end", CopyModeAction::LineEnd),
+            ("^", CopyModeAction::FirstNonBlank),
+            ("pageup", CopyModeAction::PageUp),
+            ("ctrl+b", CopyModeAction::PageUp),
+            ("pagedown", CopyModeAction::PageDown),
+            ("ctrl+f", CopyModeAction::PageDown),
+            ("ctrl+u", CopyModeAction::HalfPageUp),
+            ("ctrl+d", CopyModeAction::HalfPageDown),
+            ("/", CopyModeAction::SearchForward),
+            ("?", CopyModeAction::SearchBackward),
+            ("n", CopyModeAction::RepeatSearch),
+            ("shift+n", CopyModeAction::ReverseSearch),
+            ("w", CopyModeAction::WordNextStart),
+            ("b", CopyModeAction::WordPreviousStart),
+            ("e", CopyModeAction::WordNextEnd),
+            ("{", CopyModeAction::ParagraphPrevious),
+            ("}", CopyModeAction::ParagraphNext),
+        ];
+
+        for (label, expected) in cases {
+            let combo = parse_key_combo(label).expect("default label should parse");
+            let key = TerminalKey::new(combo.0, combo.1);
+            assert_eq!(keybinds.action_for_key(&key), Some(expected), "{label}");
+        }
+    }
+
+    #[test]
+    fn copy_mode_map_supports_emacs_like_movement() {
+        let config: Config = toml::from_str(
+            r#"
+[keys]
+prefix = "f12"
+
+[keys.copy_mode_map]
+move_left = "ctrl+b"
+move_right = "ctrl+f"
+move_up = "ctrl+p"
+move_down = "ctrl+n"
+line_start = "ctrl+a"
+line_end = "ctrl+e"
+"#,
+        )
+        .unwrap();
+        let keybinds = config.keybinds().copy_mode_map;
+
+        for (label, expected) in [
+            ("ctrl+b", CopyModeAction::MoveLeft),
+            ("ctrl+f", CopyModeAction::MoveRight),
+            ("ctrl+p", CopyModeAction::MoveUp),
+            ("ctrl+n", CopyModeAction::MoveDown),
+            ("ctrl+a", CopyModeAction::LineStart),
+            ("ctrl+e", CopyModeAction::LineEnd),
+        ] {
+            let combo = parse_key_combo(label).expect("configured label should parse");
+            assert_eq!(
+                keybinds.action_for_key(&TerminalKey::new(combo.0, combo.1)),
+                Some(expected),
+                "{label}"
+            );
+        }
+    }
+
+    #[test]
+    fn copy_mode_user_binding_displaces_untouched_default_alias() {
+        let config: Config = toml::from_str(
+            r#"
+[keys]
+prefix = "f12"
+[keys.copy_mode_map]
+move_left = "ctrl+b"
+"#,
+        )
+        .unwrap();
+        let keybinds = config.keybinds().copy_mode_map;
+
+        assert_eq!(keybinds.move_left.primary_label(), Some("ctrl+b"));
+        assert_eq!(keybinds.page_up.labels(), vec!["pageup"]);
+        assert!(config.collect_diagnostics().is_empty());
+    }
+
+    #[test]
+    fn copy_mode_user_conflict_keeps_first_canonical_action() {
+        let config: Config = toml::from_str(
+            r#"
+[keys.copy_mode_map]
+move_left = "ctrl+x"
+page_up = "ctrl+x"
+"#,
+        )
+        .unwrap();
+
+        assert_eq!(config.keybinds().copy_mode_map.move_left.primary_label(), Some("ctrl+x"));
+        assert!(config.keybinds().copy_mode_map.page_up.bindings.is_empty());
+        assert!(config.collect_diagnostics().iter().any(|diag| {
+            diag.contains("kept keys.copy_mode_map.move_left")
+                && diag.contains("disabled keys.copy_mode_map.page_up")
+        }));
+    }
+
+    #[test]
+    fn copy_mode_rejects_prefix_syntax_and_configured_prefix_key() {
+        let config: Config = toml::from_str(
+            r#"
+[keys]
+prefix = "ctrl+a"
+[keys.copy_mode_map]
+move_left = "prefix+h"
+move_right = "ctrl+a"
+"#,
+        )
+        .unwrap();
+        let diagnostics = config.collect_diagnostics();
+
+        assert!(config.keybinds().copy_mode_map.move_left.bindings.is_empty());
+        assert!(config.keybinds().copy_mode_map.move_right.bindings.is_empty());
+        assert!(diagnostics.iter().any(|diag| diag.contains("must not include prefix")));
+        assert!(diagnostics.iter().any(|diag| diag.contains("uses keys.prefix")));
+    }
+
+    #[test]
+    fn copy_mode_legacy_modifier_superset_does_not_apply_to_user_bindings() {
+        let default_keybinds = Config::default().keybinds().copy_mode_map;
+        assert_eq!(
+            default_keybinds.action_for_key(&TerminalKey::new(
+                KeyCode::PageUp,
+                KeyModifiers::ALT
+            )),
+            Some(CopyModeAction::PageUp)
+        );
+
+        let config: Config = toml::from_str(
+            r#"
+[keys.copy_mode_map]
+page_up = "pageup"
+"#,
+        )
+        .unwrap();
+        assert_eq!(
+            config.keybinds().copy_mode_map.action_for_key(&TerminalKey::new(
+                KeyCode::PageUp,
+                KeyModifiers::ALT
+            )),
+            None
         );
     }
 
