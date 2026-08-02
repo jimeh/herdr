@@ -186,9 +186,15 @@ pub(super) fn keybind_help_groups(app: &AppState) -> Vec<HelpGroup> {
             help_entry(keybind_label(&copy.repeat_search), "repeat search"),
             help_entry(keybind_label(&copy.reverse_search), "reverse search"),
             help_entry(keybind_label(&copy.word_next_start), "next word start"),
-            help_entry(keybind_label(&copy.word_previous_start), "previous word start"),
+            help_entry(
+                keybind_label(&copy.word_previous_start),
+                "previous word start",
+            ),
             help_entry(keybind_label(&copy.word_next_end), "next word end"),
-            help_entry(keybind_label(&copy.paragraph_previous), "previous paragraph"),
+            help_entry(
+                keybind_label(&copy.paragraph_previous),
+                "previous paragraph",
+            ),
             help_entry(keybind_label(&copy.paragraph_next), "next paragraph"),
         ],
     ));
@@ -465,7 +471,7 @@ mod tests {
     }
 
     #[test]
-    fn copy_mode_help_uses_effective_main_and_search_bindings() {
+    fn copy_mode_help_uses_resolved_main_and_search_bindings() {
         let config: crate::config::Config = toml::from_str(
             r#"
 [keys]

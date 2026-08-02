@@ -1167,6 +1167,34 @@ cancel = "ctrl+g"
                 .primary_label(),
             Some("ctrl+g")
         );
+        assert!(keybindings.keybinds.copy_mode_map.user_binding_matches(
+            &crate::input::TerminalKey::new(
+                crossterm::event::KeyCode::Char('b'),
+                crossterm::event::KeyModifiers::CONTROL,
+            )
+        ));
+        assert!(!keybindings.keybinds.copy_mode_map.user_binding_matches(
+            &crate::input::TerminalKey::new(
+                crossterm::event::KeyCode::Char('l'),
+                crossterm::event::KeyModifiers::empty(),
+            )
+        ));
+        assert!(keybindings
+            .keybinds
+            .copy_mode_map
+            .search
+            .user_binding_matches(&crate::input::TerminalKey::new(
+                crossterm::event::KeyCode::Char('g'),
+                crossterm::event::KeyModifiers::CONTROL,
+            )));
+        assert!(!keybindings
+            .keybinds
+            .copy_mode_map
+            .search
+            .user_binding_matches(&crate::input::TerminalKey::new(
+                crossterm::event::KeyCode::Enter,
+                crossterm::event::KeyModifiers::empty(),
+            )));
         assert!(keybindings.keybinds.custom_commands.is_empty());
     }
 

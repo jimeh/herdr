@@ -5,7 +5,7 @@ use crate::{
         state::{CopyModeSearchDirection, CopyModeSearchPrompt, CopyModeSelection, CopyModeState},
         App, AppState, Mode,
     },
-    config::{CopyModeAction, CopyModeSearchAction},
+    config::{shifted_ascii_char, CopyModeAction, CopyModeSearchAction},
     input::TerminalKey,
     selection::Selection,
     terminal::TerminalRuntimeRegistry,
@@ -18,8 +18,24 @@ impl App {
         }
         self.state.update_dismissed = true;
         if self.state.is_prefix_key(&key) {
-            self.state.mode = Mode::Prefix;
-            return;
+            let search_prompt_open = self
+                .state
+                .copy_mode
+                .as_ref()
+                .is_some_and(|copy_mode| copy_mode.search.prompt.is_some());
+            let user_binding_matches = if search_prompt_open {
+                self.state
+                    .keybinds
+                    .copy_mode_map
+                    .search
+                    .user_binding_matches(&key)
+            } else {
+                self.state.keybinds.copy_mode_map.user_binding_matches(&key)
+            };
+            if !user_binding_matches {
+                self.state.mode = Mode::Prefix;
+                return;
+            }
         }
         self.state
             .handle_copy_mode_key(&self.terminal_runtimes, key);
@@ -164,18 +180,7 @@ impl AppState {
         terminal_runtimes: &TerminalRuntimeRegistry,
         key: TerminalKey,
     ) -> bool {
-        let Some(action) = self.keybinds.copy_mode_map.search.action_for_key(&key) else {
-            let Some(copy_mode) = self.copy_mode.as_mut() else {
-                return false;
-            };
-            let Some(prompt) = copy_mode.search.prompt.as_mut() else {
-                return false;
-            };
-            if let Some(ch) = copy_mode_command_char(key) {
-                prompt.query.push(ch);
-            }
-            return true;
-        };
+        let action = self.keybinds.copy_mode_map.search.action_for_key(&key);
         let Some(copy_mode) = self.copy_mode.as_mut() else {
             return false;
         };
@@ -183,19 +188,24 @@ impl AppState {
             return false;
         };
         match action {
-            CopyModeSearchAction::Cancel => {
+            None => {
+                if let Some(ch) = copy_mode_command_char(key) {
+                    prompt.query.push(ch);
+                }
+            }
+            Some(CopyModeSearchAction::Cancel) => {
                 copy_mode.search.prompt = None;
             }
-            CopyModeSearchAction::Accept => {
+            Some(CopyModeSearchAction::Accept) => {
                 let direction = prompt.direction;
                 let query = std::mem::take(&mut prompt.query);
                 copy_mode.search.prompt = None;
                 self.submit_copy_mode_search(terminal_runtimes, query, direction, false);
             }
-            CopyModeSearchAction::DeleteBackward => {
+            Some(CopyModeSearchAction::DeleteBackward) => {
                 prompt.query.pop();
             }
-            CopyModeSearchAction::ClearQuery => {
+            Some(CopyModeSearchAction::ClearQuery) => {
                 prompt.query.clear();
             }
         }
@@ -946,34 +956,6 @@ fn copy_mode_command_char(key: TerminalKey) -> Option<char> {
     }
 }
 
-fn shifted_ascii_char(ch: char) -> Option<char> {
-    match ch {
-        'a'..='z' => Some(ch.to_ascii_uppercase()),
-        '1' => Some('!'),
-        '2' => Some('@'),
-        '3' => Some('#'),
-        '4' => Some('$'),
-        '5' => Some('%'),
-        '6' => Some('^'),
-        '7' => Some('&'),
-        '8' => Some('*'),
-        '9' => Some('('),
-        '0' => Some(')'),
-        '-' => Some('_'),
-        '=' => Some('+'),
-        '[' => Some('{'),
-        ']' => Some('}'),
-        '\\' => Some('|'),
-        ';' => Some(':'),
-        '\'' => Some('"'),
-        ',' => Some('<'),
-        '.' => Some('>'),
-        '/' => Some('?'),
-        '`' => Some('~'),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::{app_for_mouse_test, numbered_lines_bytes};
@@ -1169,6 +1151,124 @@ mod tests {
         assert_eq!(app.state.mode, Mode::Prefix);
         assert_eq!(copy_mode_offset_from_bottom(&app, pane_id), 0);
         assert!(app.state.copy_mode.is_some());
+    }
+
+    #[tokio::test]
+    async fn copy_mode_user_binding_takes_priority_over_prefix() {
+        let bytes = numbered_lines_bytes(64);
+        let (mut app, pane_id) = app_with_copy_scrollback(&bytes);
+        let config: crate::config::Config = toml::from_str(
+            r#"
+[keys.copy_mode_map]
+page_up = "ctrl+b"
+"#,
+        )
+        .unwrap();
+        app.state.keybinds = config.keybinds();
+        app.state.enter_copy_mode(&app.terminal_runtimes);
+
+        app.handle_key(TerminalKey::new(
+            app.state.prefix_code,
+            app.state.prefix_mods,
+        ))
+        .await;
+
+        assert_eq!(app.state.mode, Mode::Copy);
+        assert!(copy_mode_offset_from_bottom(&app, pane_id) > 0);
+    }
+
+    #[tokio::test]
+    async fn copy_mode_search_user_binding_takes_priority_over_prefix() {
+        let (mut app, _) = app_with_copy_screen(b"alpha\nbeta\n");
+        let config: crate::config::Config = toml::from_str(
+            r#"
+[keys.copy_mode_map.search]
+cancel = "ctrl+b"
+"#,
+        )
+        .unwrap();
+        app.state.keybinds = config.keybinds();
+        app.state.enter_copy_mode(&app.terminal_runtimes);
+        app.handle_key(TerminalKey::new(KeyCode::Char('/'), KeyModifiers::empty()))
+            .await;
+
+        app.handle_key(TerminalKey::new(
+            app.state.prefix_code,
+            app.state.prefix_mods,
+        ))
+        .await;
+
+        assert_eq!(app.state.mode, Mode::Copy);
+        assert!(app
+            .state
+            .copy_mode
+            .as_ref()
+            .expect("copy mode")
+            .search
+            .prompt
+            .is_none());
+    }
+
+    #[tokio::test]
+    async fn copy_mode_main_binding_does_not_override_prefix_during_search() {
+        let (mut app, _) = app_with_copy_screen(b"alpha\nbeta\n");
+        let config: crate::config::Config = toml::from_str(
+            r#"
+[keys.copy_mode_map]
+page_up = "ctrl+b"
+"#,
+        )
+        .unwrap();
+        app.state.keybinds = config.keybinds();
+        app.state.enter_copy_mode(&app.terminal_runtimes);
+        app.handle_key(TerminalKey::new(KeyCode::Char('/'), KeyModifiers::empty()))
+            .await;
+
+        app.handle_key(TerminalKey::new(
+            app.state.prefix_code,
+            app.state.prefix_mods,
+        ))
+        .await;
+
+        assert_eq!(app.state.mode, Mode::Prefix);
+        assert!(app
+            .state
+            .copy_mode
+            .as_ref()
+            .expect("copy mode")
+            .search
+            .prompt
+            .is_some());
+    }
+
+    #[tokio::test]
+    async fn copy_mode_search_binding_does_not_override_prefix_without_prompt() {
+        let (mut app, _) = app_with_copy_screen(b"alpha\nbeta\n");
+        let config: crate::config::Config = toml::from_str(
+            r#"
+[keys.copy_mode_map.search]
+cancel = "ctrl+b"
+"#,
+        )
+        .unwrap();
+        app.state.keybinds = config.keybinds();
+        app.state.enter_copy_mode(&app.terminal_runtimes);
+
+        app.handle_key(TerminalKey::new(
+            app.state.prefix_code,
+            app.state.prefix_mods,
+        ))
+        .await;
+
+        assert_eq!(app.state.mode, Mode::Prefix);
+        assert!(app
+            .state
+            .copy_mode
+            .as_ref()
+            .expect("copy mode")
+            .search
+            .prompt
+            .is_none());
     }
 
     #[tokio::test]

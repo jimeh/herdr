@@ -351,7 +351,9 @@ impl<'de> Deserialize<'de> for CopyModeSearchMapConfig {
     where
         D: Deserializer<'de>,
     {
-        Ok(Self::from_overlay(CopyModeSearchMapConfigOverlay::deserialize(deserializer)?))
+        Ok(Self::from_overlay(
+            CopyModeSearchMapConfigOverlay::deserialize(deserializer)?,
+        ))
     }
 }
 
@@ -561,7 +563,9 @@ impl<'de> Deserialize<'de> for CopyModeMapConfig {
     where
         D: Deserializer<'de>,
     {
-        Ok(Self::from_overlay(CopyModeMapConfigOverlay::deserialize(deserializer)?))
+        Ok(Self::from_overlay(CopyModeMapConfigOverlay::deserialize(
+            deserializer,
+        )?))
     }
 }
 

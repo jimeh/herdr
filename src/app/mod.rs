@@ -2984,11 +2984,7 @@ mod tests {
         let _guard = config_env_lock().lock().unwrap();
         let path = temp_config_path("reload-config-copy-mode-map");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(
-            &path,
-            "[keys.copy_mode_map]\nsearch_forward = \"ctrl+s\"\n",
-        )
-        .unwrap();
+        std::fs::write(&path, "[keys.copy_mode_map]\nsearch_forward = \"ctrl+s\"\n").unwrap();
         std::env::set_var(crate::config::CONFIG_PATH_ENV_VAR, &path);
 
         let mut app = test_app();
