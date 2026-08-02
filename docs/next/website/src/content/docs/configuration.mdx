@@ -143,6 +143,23 @@ Key strings accept plain keys, modifier combinations such as `ctrl+a`, `shift+n`
 
 If you have old custom keybindings and want the new defaults, run `herdr config reset-keys`. Herdr backs up `config.toml`, removes `[keys]` and `[[keys.command]]`, and uses built-in v2 defaults after restart or `herdr server reload-config`.
 
+### Copy-mode keymap
+
+`keys.copy_mode` controls how you enter copy mode. The nested `[keys.copy_mode_map]` table controls keys after copy mode is active, and `[keys.copy_mode_map.search]` controls the search prompt. A configured field replaces that action's defaults; omitted fields retain their defaults, and an empty string disables an action. The main and search maps are independent, so they may reuse a key.
+
+Copy-mode bindings must be local keys and cannot use `prefix+`. An explicit direct binding may use the same chord as the configured prefix and takes priority while its local map is active; without an explicit binding, the prefix keeps its normal behavior. When a custom binding overlaps an untouched default, the custom binding wins. When two custom actions use the same key, the first action in the config reference remains active and Herdr reports a diagnostic.
+
+```toml
+[keys.copy_mode_map]
+move_left = "ctrl+b"
+move_right = "ctrl+f"
+copy_and_exit = ["y", "enter"]
+page_down = ""
+
+[keys.copy_mode_map.search]
+cancel = "ctrl+g"
+```
+
 ## Indexed jumps
 
 Indexed keybindings use `1..9` in normal keybinding fields:

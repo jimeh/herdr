@@ -15,8 +15,8 @@ pub use self::{
     },
     keybinds::{
         format_key_combo, normalize_key_combo, terminal_key_matches_combo, ActionKeybinds,
-        BindingConfig, CommandKeybindConfig, CustomCommandAction, CustomCommandKeybind,
-        IndexedKeybind, Keybinds, LiveKeybindConfig,
+        BindingConfig, CommandKeybindConfig, CopyModeAction, CopyModeSearchAction,
+        CustomCommandAction, CustomCommandKeybind, IndexedKeybind, Keybinds, LiveKeybindConfig,
     },
     model::{
         validated_sidebar_bounds, AgentPanelSortConfig, Config, ConfigReloadReport,
@@ -33,7 +33,7 @@ pub use self::{
 };
 
 pub(crate) use self::io::upsert_top_level_bool;
-pub(crate) use self::keybinds::parse_key_combo;
+pub(crate) use self::keybinds::{parse_key_combo, shifted_ascii_char};
 
 pub const CONFIG_PATH_ENV_VAR: &str = "HERDR_CONFIG_PATH";
 pub const DEFAULT_SCROLLBACK_LIMIT_BYTES: usize = 10_000_000;
@@ -153,6 +153,37 @@ command = "lazygit"
         assert!(!profile.contains("lazygit"));
         assert!(!profile.contains("command ="));
         assert!(!profile.contains("[[keys.command]]"));
+    }
+
+    #[test]
+    fn local_keybindings_profile_round_trips_copy_mode_map_overrides() {
+        let config: Config = toml::from_str(
+            r#"
+[keys]
+prefix = "f12"
+
+[keys.copy_mode_map]
+move_left = "ctrl+b"
+move_right = ["ctrl+f", "right"]
+page_down = ""
+
+[keys.copy_mode_map.search]
+cancel = "ctrl+g"
+"#,
+        )
+        .unwrap();
+
+        let profile = config.local_keybindings_profile_toml().unwrap();
+        let round_tripped: Config = toml::from_str(&profile).unwrap();
+        let keybinds = round_tripped.keybinds().copy_mode_map;
+
+        assert!(profile.contains("[keys.copy_mode_map]"));
+        assert!(profile.contains("[keys.copy_mode_map.search]"));
+        assert_eq!(keybinds.move_left.primary_label(), Some("ctrl+b"));
+        assert_eq!(keybinds.move_right.labels(), vec!["ctrl+f", "right"]);
+        assert!(keybinds.page_down.bindings.is_empty());
+        assert_eq!(keybinds.search.cancel.primary_label(), Some("ctrl+g"));
+        assert_eq!(keybinds.page_up.labels(), vec!["pageup"]);
     }
 
     #[test]

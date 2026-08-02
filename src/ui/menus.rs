@@ -19,6 +19,18 @@ fn keybind_label(bindings: &crate::config::ActionKeybinds) -> String {
     bindings.label().unwrap_or_else(|| "unset".to_string())
 }
 
+fn joined_keybind_labels(bindings: &crate::config::ActionKeybinds, separator: &str) -> String {
+    if bindings.bindings.is_empty() {
+        return "unset".to_string();
+    }
+    bindings
+        .bindings
+        .iter()
+        .map(|binding| binding.label.as_str())
+        .collect::<Vec<_>>()
+        .join(separator)
+}
+
 fn render_bottom_bar(frame: &mut Frame, area: Rect, line: Line<'_>, bg: ratatui::style::Color) {
     frame.render_widget(Clear, area);
     let buf = frame.buffer_mut();
@@ -73,18 +85,21 @@ pub(super) fn render_copy_mode_overlay(app: &AppState, frame: &mut Frame, area: 
     let Some(copy_mode) = app.copy_mode.as_ref() else {
         return;
     };
+    let bindings = &app.keybinds.copy_mode_map;
     let line = if let Some(prompt) = copy_mode.search.prompt.as_ref() {
         let marker = match prompt.direction {
             crate::app::state::CopyModeSearchDirection::Forward => "/",
             crate::app::state::CopyModeSearchDirection::Backward => "?",
         };
+        let accept = bindings.search.accept.primary_label().unwrap_or("unset");
+        let cancel = bindings.search.cancel.primary_label().unwrap_or("unset");
         Line::from(vec![
             Span::styled(" COPY ", mode_style),
             Span::raw(" "),
             Span::styled(marker, key),
             Span::styled(prompt.query.clone(), Style::default().fg(app.palette.text)),
             Span::styled("█", key),
-            Span::styled("  enter search  esc cancel", dim),
+            Span::styled(format!("  {accept} search  {cancel} cancel"), dim),
         ])
     } else {
         let select = if copy_mode.selection.is_some() {
@@ -98,28 +113,73 @@ pub(super) fn render_copy_mode_overlay(app: &AppState, frame: &mut Frame, area: 
             .map(|current| format!(" {}/{}", current + 1, copy_mode.search.matches.len()))
             .or_else(|| (!copy_mode.search.query.is_empty()).then(|| " 0/0".to_string()))
             .unwrap_or_default();
-        let (exit_keys, exit_label) =
-            if copy_mode.search.query.is_empty() && copy_mode.selection.is_none() {
-                ("q/esc", " exit")
-            } else {
-                ("esc", " clear  q exit")
-            };
-        Line::from(vec![
+        let movement = [
+            bindings.move_left.primary_label(),
+            bindings.move_down.primary_label(),
+            bindings.move_up.primary_label(),
+            bindings.move_right.primary_label(),
+            bindings.word_next_start.primary_label(),
+            bindings.word_previous_start.primary_label(),
+            bindings.word_next_end.primary_label(),
+            bindings.paragraph_previous.primary_label(),
+            bindings.paragraph_next.primary_label(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("/");
+        let search = [
+            bindings.search_forward.primary_label(),
+            bindings.search_backward.primary_label(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" ");
+        let mut spans = vec![
             Span::styled(" COPY ", mode_style),
             Span::raw(" "),
-            Span::styled("h/j/k/l w/b/e { }", key),
+            Span::styled(movement, key),
             Span::styled(" move  ", dim),
-            Span::styled("/ ?", key),
+            Span::styled(search, key),
             Span::styled(" search  ", dim),
-            Span::styled("n/N", key),
+            Span::styled(
+                format!(
+                    "{}/{}",
+                    bindings.repeat_search.primary_label().unwrap_or("unset"),
+                    bindings.reverse_search.primary_label().unwrap_or("unset")
+                ),
+                key,
+            ),
             Span::styled(format!(" repeat{match_status}  "), dim),
-            Span::styled("v/space", key),
+            Span::styled(joined_keybind_labels(&bindings.begin_selection, "/"), key),
             Span::styled(format!(" {select}  "), dim),
-            Span::styled("y/enter", key),
+            Span::styled(joined_keybind_labels(&bindings.copy_and_exit, "/"), key),
             Span::styled(" copy  ", dim),
-            Span::styled(exit_keys, key),
-            Span::styled(exit_label, dim),
-        ])
+        ];
+        if copy_mode.search.query.is_empty() && copy_mode.selection.is_none() {
+            spans.push(Span::styled(
+                format!(
+                    "{}/{}",
+                    bindings.exit.primary_label().unwrap_or("unset"),
+                    bindings.cancel.primary_label().unwrap_or("unset")
+                ),
+                key,
+            ));
+            spans.push(Span::styled(" exit", dim));
+        } else {
+            spans.push(Span::styled(
+                bindings.cancel.primary_label().unwrap_or("unset"),
+                key,
+            ));
+            spans.push(Span::styled(" clear  ", dim));
+            spans.push(Span::styled(
+                bindings.exit.primary_label().unwrap_or("unset"),
+                key,
+            ));
+            spans.push(Span::styled(" exit", dim));
+        }
+        Line::from(spans)
     };
 
     let overlay_y = area.y + area.height.saturating_sub(1);
@@ -312,4 +372,22 @@ pub(super) fn render_context_menu(app: &AppState, frame: &mut Frame) {
         .highlight_symbol(" ");
     let mut state = ListState::default().with_selected(Some(menu.list.highlighted));
     frame.render_stateful_widget(list, inner, &mut state);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::joined_keybind_labels;
+
+    #[test]
+    fn copy_mode_default_overlay_labels_preserve_alias_discoverability() {
+        let bindings = crate::config::Config::default().keybinds().copy_mode_map;
+
+        assert_eq!(
+            (
+                joined_keybind_labels(&bindings.begin_selection, "/"),
+                joined_keybind_labels(&bindings.copy_and_exit, "/"),
+            ),
+            ("v/space".to_string(), "y/enter".to_string())
+        );
+    }
 }

@@ -1130,6 +1130,75 @@ command = "lazygit"
     }
 
     #[test]
+    fn parse_client_keybindings_preserves_nested_copy_mode_map() {
+        let keybindings = parse_client_keybindings(ClientKeybindings::Local {
+            keys_toml: r#"
+[keys]
+prefix = "f12"
+
+[keys.copy_mode_map]
+move_left = "ctrl+b"
+page_down = ""
+
+[keys.copy_mode_map.search]
+cancel = "ctrl+g"
+"#
+            .to_owned(),
+        })
+        .expect("valid client keybindings")
+        .expect("local profile");
+
+        assert_eq!(
+            keybindings.keybinds.copy_mode_map.move_left.primary_label(),
+            Some("ctrl+b")
+        );
+        assert!(keybindings
+            .keybinds
+            .copy_mode_map
+            .page_down
+            .bindings
+            .is_empty());
+        assert_eq!(
+            keybindings
+                .keybinds
+                .copy_mode_map
+                .search
+                .cancel
+                .primary_label(),
+            Some("ctrl+g")
+        );
+        assert!(keybindings.keybinds.copy_mode_map.user_binding_matches(
+            &crate::input::TerminalKey::new(
+                crossterm::event::KeyCode::Char('b'),
+                crossterm::event::KeyModifiers::CONTROL,
+            )
+        ));
+        assert!(!keybindings.keybinds.copy_mode_map.user_binding_matches(
+            &crate::input::TerminalKey::new(
+                crossterm::event::KeyCode::Char('l'),
+                crossterm::event::KeyModifiers::empty(),
+            )
+        ));
+        assert!(keybindings
+            .keybinds
+            .copy_mode_map
+            .search
+            .user_binding_matches(&crate::input::TerminalKey::new(
+                crossterm::event::KeyCode::Char('g'),
+                crossterm::event::KeyModifiers::CONTROL,
+            )));
+        assert!(!keybindings
+            .keybinds
+            .copy_mode_map
+            .search
+            .user_binding_matches(&crate::input::TerminalKey::new(
+                crossterm::event::KeyCode::Enter,
+                crossterm::event::KeyModifiers::empty(),
+            )));
+        assert!(keybindings.keybinds.custom_commands.is_empty());
+    }
+
+    #[test]
     fn parse_client_keybindings_tolerates_disabled_bindings() {
         let keybindings = parse_client_keybindings(ClientKeybindings::Local {
             keys_toml: r#"

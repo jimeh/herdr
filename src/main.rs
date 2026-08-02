@@ -199,6 +199,7 @@ const DEFAULT_CONFIG: &str = r##"# herdr configuration
 # close_tab = "prefix+shift+x"
 # rename_pane = "prefix+shift+p"
 # edit_scrollback = "prefix+e"
+# copy_mode = "prefix+["
 # focus_pane_left = "prefix+h"
 # focus_pane_down = "prefix+j"
 # focus_pane_up = "prefix+k"
@@ -221,6 +222,44 @@ const DEFAULT_CONFIG: &str = r##"# herdr configuration
 # navigate_pane_down = "j"
 # navigate_pane_up = "k"
 # navigate_pane_right = "l"     # right arrow always focuses the pane to the right
+
+# Copy-mode actions. A configured field replaces that action's default aliases;
+# unconfigured fields retain the defaults shown here. Empty strings disable actions.
+# [keys.copy_mode_map]
+# cancel = "esc"
+# exit = "q"
+# copy_and_exit = ["y", "enter"]
+# begin_selection = ["v", "space"]
+# select_line = "shift+v"
+# move_left = ["h", "left"]
+# move_down = ["j", "down"]
+# move_up = ["k", "up"]
+# move_right = ["l", "right"]
+# history_top = "g"
+# history_bottom = "shift+g"
+# line_start = ["0", "home"]
+# line_end = ["$", "end"]
+# first_non_blank = "^"
+# page_up = ["pageup", "ctrl+b"]
+# page_down = ["pagedown", "ctrl+f"]
+# half_page_up = "ctrl+u"
+# half_page_down = "ctrl+d"
+# search_forward = "/"
+# search_backward = "?"
+# repeat_search = "n"
+# reverse_search = "shift+n"
+# word_next_start = "w"
+# word_previous_start = "b"
+# word_next_end = "e"
+# paragraph_previous = "{"
+# paragraph_next = "}"
+
+# Search-prompt actions are independent from the main copy-mode map.
+# [keys.copy_mode_map.search]
+# accept = "enter"
+# cancel = "esc"
+# delete_backward = "backspace"
+# clear_query = "ctrl+u"
 
 # Custom commands use the same binding syntax.
 # type = "shell" runs detached in the background.
