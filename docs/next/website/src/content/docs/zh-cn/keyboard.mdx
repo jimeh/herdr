@@ -68,7 +68,7 @@ Herdr 是鼠标原生的。你可以点击窗格、标签页、工作区和智�
 
 内置键位图包括 `h/j/k/l` 和方向键、到历史记录边缘的 `g/G`、用于行移动的 `0/$/^` 和 Home/End、`PageUp`/`PageDown`、用于翻页的 `ctrl+b/f/u/d`、用于搜索的 `/`/`?` 和 `n/N`、用于单词和段落移动的 `w/b/e` 和 `{`/`}`、用于选择的 `v`/空格和 `shift+v`,以及用于复制的 `y`/回车。`prefix+?` 会显示完整的有效键位图,包括自定义别名和已禁用的操作。
 
-下面是一个类似 Emacs 的移动键位图。它复用 Herdr 现有操作,并不实现完全一致的 Emacs point、mark、kill ring 或增量搜索语义。请更改前缀键,让 `ctrl+b` 能到达复制模式;在分配 `ctrl+v` 前,还要禁用或重新映射远程图片粘贴。
+下面是一个类似 Emacs 的移动键位图。它复用 Herdr 现有操作,并不实现完全一致的 Emacs point、mark、kill ring 或增量搜索语义。请更改前缀键,让 `ctrl+b` 在复制模式之外仍能传给终端应用;在分配 `ctrl+v` 前,还要禁用或重新映射远程图片粘贴。
 
 ```toml
 [keys]
@@ -84,6 +84,8 @@ line_start = "ctrl+a"
 line_end = "ctrl+e"
 word_previous_start = "alt+b"
 word_next_end = "alt+f"
+paragraph_previous = "alt+a"
+paragraph_next = "alt+e"
 page_up = "alt+v"
 page_down = "ctrl+v"
 begin_selection = "ctrl+space"

@@ -68,7 +68,7 @@ Herdr はマウスネイティブです。キーバインドをひとつも覚�
 
 組み込みマップには、`h/j/k/l` と矢印、履歴端への `g/G`、行移動の `0/$/^` と Home/End、`PageUp`/`PageDown`、ページ移動の `ctrl+b/f/u/d`、検索の `/`/`?` と `n/N`、単語・段落移動の `w/b/e` と `{`/`}`、選択の `v`/Space と `shift+v`、コピーの `y`/Enter が含まれます。`prefix+?` では、カスタムエイリアスや無効なアクションを含む有効なマップ全体を確認できます。
 
-次は Emacs 風の移動マップです。Emacs の point、mark、kill ring、インクリメンタル検索を正確に実装するのではなく、Herdr の既存アクションを再利用します。`ctrl+b` がコピーモードへ届くようにプレフィックスを変更し、`ctrl+v` を割り当てる前にリモート画像貼り付けを無効化または再割り当てしてください。
+次は Emacs 風の移動マップです。Emacs の point、mark、kill ring、インクリメンタル検索を正確に実装するのではなく、Herdr の既存アクションを再利用します。コピーモード外でも `ctrl+b` をアプリケーションへ渡せるようにプレフィックスを変更し、`ctrl+v` を割り当てる前にリモート画像貼り付けを無効化または再割り当てしてください。
 
 ```toml
 [keys]
@@ -84,6 +84,8 @@ line_start = "ctrl+a"
 line_end = "ctrl+e"
 word_previous_start = "alt+b"
 word_next_end = "alt+f"
+paragraph_previous = "alt+a"
+paragraph_next = "alt+e"
 page_up = "alt+v"
 page_down = "ctrl+v"
 begin_selection = "ctrl+space"

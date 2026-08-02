@@ -599,9 +599,7 @@ impl Config {
         navigate_registry.reserve_direct(prefix, "keys.prefix", prefix_source);
         reserve_navigate_runtime_keys(&mut navigate_registry);
         let mut copy_mode_registry = BindingRegistry::new(prefix, prefix_source);
-        copy_mode_registry.reserve_direct(prefix, "keys.prefix", prefix_source);
         let mut copy_mode_search_registry = BindingRegistry::new(prefix, prefix_source);
-        copy_mode_search_registry.reserve_direct(prefix, "keys.prefix", prefix_source);
 
         macro_rules! empty_action {
             () => {
@@ -1063,30 +1061,17 @@ fn parse_copy_mode_action_bindings(
             continue;
         }
 
-        let is_prefix = normalize_key_combo(binding.trigger.combo()) == registry.prefix_combo;
-        if is_prefix && source == BindingSource::User {
+        if let Some(first_binding) = registry.conflict(&binding) {
+            if source == BindingSource::Default && first_binding.source == BindingSource::User {
+                continue;
+            }
             let diag = format!(
-                "reserved copy-mode keybinding: {field} = {raw:?} uses keys.prefix; disabling binding"
+                "{}: kept {}, disabled {field}",
+                binding.label, first_binding.field
             );
             warn!(message = %diag, "config diagnostic");
             diagnostics.push(diag);
             continue;
-        }
-
-        if let Some(first_binding) = registry.conflict(&binding) {
-            let default_prefix_alias = is_prefix && source == BindingSource::Default;
-            if !default_prefix_alias {
-                if source == BindingSource::Default && first_binding.source == BindingSource::User {
-                    continue;
-                }
-                let diag = format!(
-                    "{}: kept {}, disabled {field}",
-                    binding.label, first_binding.field
-                );
-                warn!(message = %diag, "config diagnostic");
-                diagnostics.push(diag);
-                continue;
-            }
         }
 
         if source == BindingSource::Default {
@@ -2011,8 +1996,6 @@ line_end = "ctrl+e"
     fn copy_mode_user_binding_displaces_untouched_default_alias() {
         let config: Config = toml::from_str(
             r#"
-[keys]
-prefix = "f12"
 [keys.copy_mode_map]
 move_left = "ctrl+b"
 "#,
@@ -2045,23 +2028,56 @@ page_up = "ctrl+x"
     }
 
     #[test]
-    fn copy_mode_rejects_prefix_syntax_and_configured_prefix_key() {
+    fn copy_mode_rejects_prefix_syntax() {
         let config: Config = toml::from_str(
             r#"
-[keys]
-prefix = "ctrl+a"
 [keys.copy_mode_map]
 move_left = "prefix+h"
-move_right = "ctrl+a"
 "#,
         )
         .unwrap();
         let diagnostics = config.collect_diagnostics();
 
         assert!(config.keybinds().copy_mode_map.move_left.bindings.is_empty());
-        assert!(config.keybinds().copy_mode_map.move_right.bindings.is_empty());
         assert!(diagnostics.iter().any(|diag| diag.contains("must not include prefix")));
-        assert!(diagnostics.iter().any(|diag| diag.contains("uses keys.prefix")));
+    }
+
+    #[test]
+    fn copy_mode_main_map_allows_configured_prefix_key() {
+        let config: Config = toml::from_str(
+            r#"
+[keys]
+prefix = "ctrl+a"
+[keys.copy_mode_map]
+move_right = "ctrl+a"
+"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            config.keybinds().copy_mode_map.move_right.primary_label(),
+            Some("ctrl+a")
+        );
+        assert!(config.collect_diagnostics().is_empty());
+    }
+
+    #[test]
+    fn copy_mode_search_map_allows_configured_prefix_key() {
+        let config: Config = toml::from_str(
+            r#"
+[keys]
+prefix = "ctrl+a"
+[keys.copy_mode_map.search]
+cancel = "ctrl+a"
+"#,
+        )
+        .unwrap();
+
+        assert_eq!(
+            config.keybinds().copy_mode_map.search.cancel.primary_label(),
+            Some("ctrl+a")
+        );
+        assert!(config.collect_diagnostics().is_empty());
     }
 
     #[test]

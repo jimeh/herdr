@@ -147,7 +147,7 @@ If you have old custom keybindings and want the new defaults, run `herdr config 
 
 `keys.copy_mode` controls how you enter copy mode. The nested `[keys.copy_mode_map]` table controls keys after copy mode is active, and `[keys.copy_mode_map.search]` controls the search prompt. A configured field replaces that action's defaults; omitted fields retain their defaults, and an empty string disables an action. The main and search maps are independent, so they may reuse a key.
 
-Copy-mode bindings must be local keys and cannot use `prefix+`. The configured prefix is reserved because it still enters prefix mode while copy mode is active. When a custom binding overlaps an untouched default, the custom binding wins. When two custom actions use the same key, the first action in the config reference remains active and Herdr reports a diagnostic.
+Copy-mode bindings must be local keys and cannot use `prefix+`. A direct binding may use the same chord as the configured prefix because the local map handles input after copy mode is active. When a custom binding overlaps an untouched default, the custom binding wins. When two custom actions use the same key, the first action in the config reference remains active and Herdr reports a diagnostic.
 
 ```toml
 [keys.copy_mode_map]
