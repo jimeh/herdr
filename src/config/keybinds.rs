@@ -2253,6 +2253,23 @@ page_up = "pageup"
     }
 
     #[test]
+    fn copy_mode_default_shifted_punctuation_without_codepoint_preserves_legacy_actions() {
+        let keybinds = Config::default().keybinds().copy_mode_map;
+
+        for (key, expected) in [
+            ('4', CopyModeAction::LineEnd),
+            ('/', CopyModeAction::SearchBackward),
+        ] {
+            assert_eq!(
+                keybinds
+                    .action_for_key(&TerminalKey::new(KeyCode::Char(key), KeyModifiers::SHIFT,)),
+                Some(expected),
+                "shift+{key}"
+            );
+        }
+    }
+
+    #[test]
     fn copy_mode_exact_user_binding_beats_default_modifier_superset() {
         let config: Config = toml::from_str(
             r#"

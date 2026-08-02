@@ -19,6 +19,18 @@ fn keybind_label(bindings: &crate::config::ActionKeybinds) -> String {
     bindings.label().unwrap_or_else(|| "unset".to_string())
 }
 
+fn joined_keybind_labels(bindings: &crate::config::ActionKeybinds, separator: &str) -> String {
+    if bindings.bindings.is_empty() {
+        return "unset".to_string();
+    }
+    bindings
+        .bindings
+        .iter()
+        .map(|binding| binding.label.as_str())
+        .collect::<Vec<_>>()
+        .join(separator)
+}
+
 fn render_bottom_bar(frame: &mut Frame, area: Rect, line: Line<'_>, bg: ratatui::style::Color) {
     frame.render_widget(Clear, area);
     let buf = frame.buffer_mut();
@@ -140,15 +152,9 @@ pub(super) fn render_copy_mode_overlay(app: &AppState, frame: &mut Frame, area: 
                 key,
             ),
             Span::styled(format!(" repeat{match_status}  "), dim),
-            Span::styled(
-                bindings.begin_selection.primary_label().unwrap_or("unset"),
-                key,
-            ),
+            Span::styled(joined_keybind_labels(&bindings.begin_selection, "/"), key),
             Span::styled(format!(" {select}  "), dim),
-            Span::styled(
-                bindings.copy_and_exit.primary_label().unwrap_or("unset"),
-                key,
-            ),
+            Span::styled(joined_keybind_labels(&bindings.copy_and_exit, "/"), key),
             Span::styled(" copy  ", dim),
         ];
         if copy_mode.search.query.is_empty() && copy_mode.selection.is_none() {
@@ -366,4 +372,22 @@ pub(super) fn render_context_menu(app: &AppState, frame: &mut Frame) {
         .highlight_symbol(" ");
     let mut state = ListState::default().with_selected(Some(menu.list.highlighted));
     frame.render_stateful_widget(list, inner, &mut state);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::joined_keybind_labels;
+
+    #[test]
+    fn copy_mode_default_overlay_labels_preserve_alias_discoverability() {
+        let bindings = crate::config::Config::default().keybinds().copy_mode_map;
+
+        assert_eq!(
+            (
+                joined_keybind_labels(&bindings.begin_selection, "/"),
+                joined_keybind_labels(&bindings.copy_and_exit, "/"),
+            ),
+            ("v/space".to_string(), "y/enter".to_string())
+        );
+    }
 }

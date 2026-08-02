@@ -346,17 +346,6 @@ impl Default for CopyModeSearchMapConfig {
     }
 }
 
-impl<'de> Deserialize<'de> for CopyModeSearchMapConfig {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        Ok(Self::from_overlay(
-            CopyModeSearchMapConfigOverlay::deserialize(deserializer)?,
-        ))
-    }
-}
-
 impl CopyModeSearchMapConfig {
     fn from_overlay(input: CopyModeSearchMapConfigOverlay) -> Self {
         let mut config = Self::default();
@@ -555,17 +544,6 @@ impl Default for CopyModeMapConfig {
             search: CopyModeSearchMapConfig::default(),
             user_fields: BTreeSet::new(),
         }
-    }
-}
-
-impl<'de> Deserialize<'de> for CopyModeMapConfig {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        Ok(Self::from_overlay(CopyModeMapConfigOverlay::deserialize(
-            deserializer,
-        )?))
     }
 }
 
